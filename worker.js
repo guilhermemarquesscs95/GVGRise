@@ -39,6 +39,7 @@ const DEFAULT_CARGOS = ["Líder", "Vice-líder", "Oficial", "Membro"];
 const MAX_BATTLES = 5000;
 const MAX_PVP = 10000;
 const PVP_MODES = { "1v1": 1, "2v2": 2, "3v3": 3 };
+const STAT_TABS = ["cura", "equipes", "analise", "alianca", "personagens", "pvp", "pve"];
 const PERMS = ["cura", "equipes", "alianca", "batalhas"]; // o que um membro pode fazer (o admin faz tudo + gerencia usuários)
 const ALL_PERMS = [...PERMS, "usuarios"];
 const DEFAULT_PERMS = ["cura"];
@@ -367,6 +368,21 @@ export class Room extends DurableObject {
     return this.plan;
   }
 
+  // contador de acessos: por semana (segunda 00:00 de Brasília), guarda entradas e visitas por aba, por jogador. O admin não conta.
+  async bumpStats(nick, kind, tab) {
+    const key = String(gvgWeekStart(Date.now()));
+    const st = (await this.ctx.storage.get("stats")) || {};
+    const w = st[key] || (st[key] = { logins: 0, tabs: {}, players: {} });
+    const nk = String(nick).toLowerCase();
+    const p = w.players[nk] || (w.players[nk] = { nick, logins: 0, views: 0, days: [] });
+    const day = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    if (!p.days.includes(day)) p.days.push(day);
+    if (kind === "login") { w.logins++; p.logins++; }
+    else { w.tabs[tab] = (w.tabs[tab] || 0) + 1; p.views++; }
+    for (const k of Object.keys(st).sort().slice(0, -12)) delete st[k]; // guarda 12 semanas
+    await this.ctx.storage.put("stats", st);
+  }
+
   async getAccounts() {
     if (!this.accounts) this.accounts = (await this.ctx.storage.get("accounts")) || {};
     return this.accounts;
@@ -583,6 +599,7 @@ export class Room extends DurableObject {
       a.nick = nick;
       a.team = TEAM_IDS.includes(String(msg.team ?? "")) ? String(msg.team) : null;
       ws.serializeAttachment(a);
+      if (!isAdmin) await this.bumpStats(nick, "login");
       const data = await this.getData();
       const cargos = await this.getCargos();
       const plan = await this.getPlan();
@@ -628,6 +645,21 @@ export class Room extends DurableObject {
     if (["map", "point", "enemy", "echar", "echar_clear"].includes(msg.t) && !can("cura")) return deny();
 
     switch (msg.t) {
+      case "tab_view": {
+        const tab = String(msg.tab ?? "");
+        if (!STAT_TABS.includes(tab) || a.admin) return;
+        await this.bumpStats(a.nick, "view", tab);
+        return;
+      }
+
+      case "stats_get": {
+        if (!a.admin) return deny();
+        const st = (await this.ctx.storage.get("stats")) || {};
+        const weeks = Object.keys(st).sort().reverse().map((k) => ({ start: Number(k), logins: st[k].logins, tabs: st[k].tabs, players: Object.values(st[k].players) }));
+        ws.send(JSON.stringify({ t: "stats", weeks, now: Date.now() }));
+        return;
+      }
+
       case "hello": {
         a.team = TEAM_IDS.includes(team) ? team : null;
         ws.serializeAttachment(a);

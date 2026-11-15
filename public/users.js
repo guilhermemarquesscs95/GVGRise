@@ -13,6 +13,39 @@ const PERM_PRESETS = [
 ];
 let users = [];
 let usFilter = '';
+let statsData = null, statsWeek = 0;
+const STAT_LABEL = {cura: 'Controle de Cura', equipes: 'Equipes', analise: 'Análise', alianca: 'Aliança', personagens: 'Personagens', pvp: 'PvP', pve: 'PVE'};
+function onStats(msg){ statsData = msg.weeks || []; if(statsWeek >= statsData.length) statsWeek = 0; if(uiMode === 'app' && currentTab === 'usuarios') renderUsers(); }
+const wkLabel = (ms) => { const d = (t) => new Date(t - 3 * 3600_000).toISOString().slice(5, 10).split('-').reverse().join('/'); return `${d(ms)} a ${d(ms + 6 * 86400_000)}`; };
+
+function statsCardHTML(){
+  if(!statsData) return '<div class="an-card"><div class="empty-box">Carregando acessos...</div></div>';
+  const cur = statsStart();
+  const weeks = statsData.some(w => w.start === cur) ? statsData : [{start: cur, logins: 0, tabs: {}, players: []}, ...statsData];
+  const w = weeks[Math.min(statsWeek, weeks.length - 1)];
+  const views = Object.values(w.tabs).reduce((a, b) => a + b, 0);
+  const tabs = Object.entries(w.tabs).sort((a, b) => b[1] - a[1]);
+  const maxT = tabs.length ? tabs[0][1] : 1;
+  const players = [...w.players].sort((a, b) => b.days.length - a.days.length || b.logins - a.logins || b.views - a.views);
+  const absent = users.filter(u => !players.some(p => p.nick.toLowerCase() === u.nick.toLowerCase())).map(u => u.nick);
+  const maxW = Math.max(1, ...weeks.map(x => x.players.length));
+  const opts = weeks.map((x, i) => `<option value="${i}"${i === statsWeek ? ' selected' : ''}>${i === 0 ? 'Esta semana' : 'Semana'} (${wkLabel(x.start)})</option>`).join('');
+  return `<div class="an-card" id="statsCard"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Acessos dos players</h3><select data-act="statsweek" class="nick-input" style="width:auto;padding:6px 8px">${opts}</select></div>
+    <p class="sub">Semana de segunda a domingo (Brasília). O seu acesso como admin não conta.</p>
+    <div class="kpis"><div class="kpi"><div class="v">${w.players.length}</div><div class="k">Players ativos</div></div>
+      <div class="kpi"><div class="v">${w.logins}</div><div class="k">Entradas</div></div>
+      <div class="kpi"><div class="v">${views}</div><div class="k">Abas abertas</div></div>
+      <div class="kpi"><div class="v">${users.length ? Math.round(w.players.length / users.length * 100) : 0}%</div><div class="k">Da aliança</div></div></div>
+    <h4 style="margin:12px 0 6px">Abas mais acessadas</h4>
+    ${tabs.length ? tabs.map(([t, n]) => `<div class="st-row"><span class="st-n">${esc(STAT_LABEL[t] || t)}</span><span class="st-bar"><i style="width:${Math.round(n / maxT * 100)}%"></i></span><span class="st-v">${n}</span></div>`).join('') : '<div class="empty-box">Ninguém abriu abas nesta semana ainda.</div>'}
+    <h4 style="margin:14px 0 6px">Players ativos por semana</h4>
+    <div class="st-weeks">${[...weeks].reverse().map(x => `<div class="st-w" title="${wkLabel(x.start)}: ${x.players.length} players, ${x.logins} entradas"><i style="height:${Math.round(x.players.length / maxW * 100)}%"></i><b>${x.players.length}</b><span>${wkLabel(x.start).slice(0, 5)}</span></div>`).join('')}</div>
+    <h4 style="margin:14px 0 6px">Quem acessou</h4>
+    ${players.length ? `<table class="tbl"><thead><tr><th>Player</th><th class="num">Dias</th><th class="num">Entradas</th><th class="num">Abas</th></tr></thead><tbody>${players.map(p => `<tr><td>${esc(p.nick)}</td><td class="num">${p.days.length}</td><td class="num">${p.logins}</td><td class="num">${p.views}</td></tr>`).join('')}</tbody></table>` : '<div class="empty-box">Ninguém acessou nesta semana ainda.</div>'}
+    ${absent.length && users.length ? `<p class="small-dim" style="margin-top:10px"><b>Não acessaram (${absent.length}):</b> ${absent.map(esc).join(', ')}</p>` : ''}</div>`;
+}
+// início da semana atual (segunda 00:00 de Brasília), igual ao servidor
+function statsStart(){ const off = 3 * 3600_000, d = new Date(serverNow() - off), dow = (d.getUTCDay() + 6) % 7; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow) + off; }
 
 function setUsers(list){
   users = list;
@@ -53,6 +86,7 @@ function renderUsers(){
       <div class="small-dim" style="color:var(--text);margin-bottom:4px"><b>${users.length}</b> contas · <b>${users.length - waiting}</b> com senha pessoal · <b>${waiting}</b> aguardando o primeiro acesso</div>
       <div class="small-dim">Todo membro vê todas as abas. Aqui você define o que cada um pode <b>fazer</b>. No primeiro acesso a pessoa entra com a senha padrão do grupo e é obrigada a criar a sua. "Definir senha" cria uma nova senha para o membro (as senhas ficam protegidas: dá para trocar, não para ver). "Resetar senha" apaga a senha pessoal e ele volta ao primeiro acesso.</div>
     </div>
+    ${statsCardHTML()}
     <input class="nick-input" id="usSearch" type="search" placeholder="Buscar membro…" value="${esc(usFilter)}" style="max-width:240px;padding:8px 10px;margin-bottom:12px" autocomplete="off">
     <div id="usList">${usersListHTML()}</div>
   </div>`;
@@ -72,6 +106,8 @@ tabUsuarios.addEventListener('input', (e) => {
   const el = $('usList'); if(el) el.innerHTML = usersListHTML();
 });
 tabUsuarios.addEventListener('change', (e) => {
+  const sw = e.target.closest('[data-act="statsweek"]');
+  if(sw){ statsWeek = +sw.value || 0; renderUsers(); return; }
   const cb = e.target.closest('[data-act="perm"]');
   if(!cb || !isAdmin) return;
   const nick = cb.closest('.us-card').dataset.nick;

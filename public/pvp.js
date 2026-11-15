@@ -63,6 +63,23 @@ function matchups(list){
 const laplace = (e) => (e.w + 1) / (e.n + 2);
 
 /* ---------- blocos ---------- */
+// Top 3 do PvP: personagens dos dois lados juntos, ordenados pela nota de Wilson (95%), que pesa o aproveitamento
+// e também a quantidade de partidas, para 2 vitórias em 2 jogos não passar na frente de 18 em 25.
+const PV_TOP_MIN = 3;
+const wilsonLow = (w, n) => { if(!n) return 0; const z = 1.96, p = w / n, d = 1 + z * z / n; return (p + z * z / (2 * n) - z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / d; };
+function pvTopCard(list){
+  const ents = entriesPv(list, 'todos'), map = new Map();
+  ents.forEach(e => e.chars.forEach(c => { if(!map.has(c)) map.set(c, []); map.get(c).push(e); }));
+  const rows = [...map].map(([id, arr]) => ({id, ...tallyE(arr), pres: arr.length / (ents.length || 1)})).filter(r => r.n >= PV_TOP_MIN)
+    .map(r => ({...r, score: wilsonLow(r.w, r.n)})).sort((a, b) => b.score - a.score || b.n - a.n).slice(0, 3);
+  const medals = ['🥇', '🥈', '🥉'];
+  const body = rows.length ? `<div class="pv-top">${rows.map((r, i) => `<div class="pv-top-i r${i + 1}"><div class="pv-medal">${medals[i]}</div>${faceHTML(r.id, 56)}
+      <div class="pv-top-n">${esc(charName(r.id))}</div><div class="pv-top-p">${Math.round(r.w / r.n * 100)}%</div>
+      <div class="pv-top-s">${r.w}V-${r.l}D · ${r.n} partidas · ${Math.round(r.pres * 100)}% de uso</div></div>`).join('')}</div>`
+    : `<div class="empty-box">Ainda sem dados: um personagem precisa de pelo menos ${PV_TOP_MIN} partidas para entrar no top 3.</div>`;
+  return `<div class="an-card pv-topcard"><h3>Top 3 personagens do PvP</h3><p class="sub">Os melhores do momento neste filtro, somando os dois lados (nossos e rivais). A ordem usa a nota de confiança de Wilson: aproveitamento alto com poucas partidas vale menos que um bom aproveitamento com muitas. Mínimo de ${PV_TOP_MIN} partidas.</p>${body}</div>`;
+}
+
 function pvKpis(list, mirrors){
   const t = tallyPv(list);
   return `<div class="kpis">
@@ -248,6 +265,7 @@ function renderPvp(){
   else if(!list.length) html += '<div class="an-card"><div class="empty-box">Nenhum match neste filtro.</div></div>';
   else {
     const real = list.filter(m => !isMirror(m));
+    html += pvTopCard(real);
     html += pvKpis(real, list.length - real.length);
     html += `<div class="an-grid">${pvModesCard(real)}${pvBansCard(real)}${pvCharsCard(real)}${pvMatchupsCard(real)}${pvCounterCard(real)}${real.some(m => pvN(m) > 1) ? pvCombosCard(real) : ''}${pvHistoryCard(list)}</div>`;
   }

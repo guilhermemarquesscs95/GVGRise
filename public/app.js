@@ -263,6 +263,7 @@ function onServerMessage(ev){
     case 'pwc_error': onPwChanged(false, msg.reason); return;
     case 'pwa_ok': closeModal(); showBanner('Senha de ' + msg.nick + ' definida.'); return;
     case 'pwa_error': showBanner('A senha precisa ter de 8 a 64 caracteres.', true); return;
+    case 'stats': if(typeof onStats === 'function') onStats(msg); return;
     case 'users': if(typeof setUsers === 'function') setUsers(msg.list || []); return;
     case 'login_fail': onLoginFail(msg.reason); return;
     case 'admin_state':
@@ -376,6 +377,7 @@ function setMode(m){
   if(!connected) setConn(false);          // atualiza o texto do status
 }
 
+let lastTabSent = '';
 function setTab(t){
   currentTab = t;
   applyTab();
@@ -396,7 +398,8 @@ function applyTab(){
   if(currentTab === 'analise') enterAnalysis();
   if(currentTab === 'alianca') renderAlliance();
   if(currentTab === 'equipes') renderTeams();
-  if(currentTab === 'usuarios') renderUsers();
+  if(currentTab === 'usuarios'){ renderUsers(); if(isAdmin) send({t: 'stats_get'}, true); }
+  if(!isAdmin && currentTab !== lastTabSent && ['cura','equipes','analise','alianca','personagens','pvp','pve'].includes(currentTab)){ lastTabSent = currentTab; send({t: 'tab_view', tab: currentTab}, true); }
   if(currentTab === 'personagens') enterCharacters();
   if(currentTab === 'pvp') enterPvp();
   if(currentTab === 'pve') enterPve();
