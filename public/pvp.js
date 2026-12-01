@@ -257,6 +257,7 @@ function renderPvp(){
     </div>
     <div class="filters">
       <button class="mini-btn on" data-act="new">+ Lançar match</button>
+      <button class="mini-btn${pvfWin ? ' on' : ''}" data-act="float" title="Janela pequena por cima do jogo para lançar os matches rapidamente">&#128470; ${pvfWin ? 'Fechar flutuante' : 'Modo flutuante'}</button>
       ${pvp.length ? '<button class="mini-btn" data-act="csv">Baixar CSV</button>' : ''}
     </div>
   </div>`;
@@ -283,6 +284,7 @@ tabPvp.addEventListener('click', (e) => {
     case 'allhist': pvShowAllHist = !pvShowAllHist; break;
     case 'banside': pvBanSide = v; break;
     case 'new': openPvpModal(null); return;
+    case 'float': togglePvpFloat(); return;
     case 'edit': openPvpModal(pvp.find(m => m.id === v)); return;
     case 'del': { const m = pvp.find(x => x.id === v); if(m && confirm(`Apagar o match ${pvModeLabel(m.mode)} de ${fmtDate(m.date)}?`)) send({t: 'pvp_del', id: v}); return; }
     case 'csv': downloadPvpCsv(); return;
@@ -427,7 +429,8 @@ function pvSave(next){
   $('pvSave').disabled = true;
   const nx = $('pvSaveNext'); if(nx) nx.disabled = true;
 }
-function onPvpSaved(){
+function onPvpSaved(msg){
+  if(pvfPending){ pvfSaved(msg); return; }
   if(!pvForm) return;
   pvKept = {mode: pvForm.mode, ranked: pvForm.ranked, date: pvForm.date};
   closePicker();
@@ -435,7 +438,121 @@ function onPvpSaved(){
   else { showBanner('Match salvo.'); closeModal(); pvForm = null; }
 }
 function onPvpError(){
+  if(pvfPending){ pvfFailed(); return; }
   const s = $('pvSave'); if(s) s.disabled = false;
   const n = $('pvSaveNext'); if(n) n.disabled = false;
   pvErr('Não foi possível salvar. Confira os campos e tente de novo.');
+}
+
+/* ---------- modo flutuante do PvP (Document Picture-in-Picture) ----------
+   Janela pequena por cima do jogo: escolhe os dois times e toca em Vitória ou Derrota, que já salva.
+   Mantém modalidade e ranked; "Manter meu time" deixa o seu time para a próxima partida. */
+let pvfWin = null, pxf = null, pvfPending = false;
+const PVF_CSS = `
+*{box-sizing:border-box;}html,body{margin:0;background:#0A0E13;color:#EAF1F7;font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:13px;}
+#pvfRoot{padding:10px 12px 14px;}
+.pf-top{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px;}
+.pf-seg{display:flex;border:1px solid #232D38;border-radius:8px;overflow:hidden;}
+.pf-seg button{background:#131A22;color:#7E93A7;border:none;padding:6px 11px;font-weight:700;font-size:12px;cursor:pointer;}
+.pf-seg button[aria-pressed="true"]{background:#3E8EF7;color:#fff;}
+.pf-chk{display:flex;align-items:center;gap:5px;font-size:12px;color:#B8C6D3;cursor:pointer;}
+.pf-sec{font-size:11px;color:#7E93A7;margin:10px 0 5px;text-transform:uppercase;letter-spacing:.04em;}
+.pf-row{display:flex;gap:7px;flex-wrap:wrap;}
+.pf-face{width:52px;height:52px;border-radius:10px;background:#131A22;border:1.5px dashed #2f3c4a;color:#7E93A7;font-size:20px;cursor:pointer;padding:3px;display:flex;align-items:center;justify-content:center;}
+.pf-face.set{border-style:solid;border-color:#3b4b5c;}
+.pf-face.ban{width:44px;height:44px;}
+.pf-res{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;}
+.pf-res button{border:none;border-radius:9px;padding:13px 0;font-weight:800;font-size:14px;text-transform:uppercase;cursor:pointer;color:#0A0E13;}
+.pf-res .w{background:#35C48C;}.pf-res .l{background:#FF6B70;}.pf-res button:disabled{opacity:.5;}
+.pf-msg{min-height:20px;margin-top:10px;font-size:12px;color:#35C48C;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.pf-msg.err{color:#FF6B70;}
+.pf-msg button,.pf-tools button{background:#131A22;border:1px solid #232D38;color:#EAF1F7;border-radius:7px;font-size:11px;font-weight:700;padding:4px 9px;cursor:pointer;}
+.pf-tools{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;}
+`;
+
+async function togglePvpFloat(){
+  if(pvfWin && !pvfWin.closed){ pvfWin.close(); return; }
+  if(!('documentPictureInPicture' in window)){
+    showBanner('O modo flutuante precisa de Chrome ou Edge atualizado (versão 116 ou mais recente) no computador.');
+    return;
+  }
+  if(typeof closeFloating === 'function') closeFloating();   // o navegador só deixa uma janela flutuante por vez
+  try{ pvfWin = await documentPictureInPicture.requestWindow({width: 360, height: 560}); }
+  catch(e){ showBanner('Não foi possível abrir a janela flutuante agora. Tente de novo.'); return; }
+  const n = Number(pvKept.mode[0]);
+  pxf = {mode: pvKept.mode, ranked: pvKept.ranked, keep: true, mine: Array(n).fill(''), theirs: Array(n).fill(''), bans: ['', '', '', ''], bansE: ['', '', '', ''], last: null, msg: '', err: false};
+  const doc = pvfWin.document;
+  doc.head.innerHTML = `<meta charset="UTF-8"><title>PvP</title><style>${PVF_CSS}</style>`;
+  doc.body.innerHTML = '<div id="pvfRoot"></div>';
+  injectFaceCss(doc);
+  doc.body.addEventListener('click', pvfClick);
+  doc.body.addEventListener('change', pvfChange);
+  pvfWin.addEventListener('pagehide', () => { pvfWin = null; pxf = null; pvfPending = false; closePicker(); renderPvp(); });
+  pvfRender();
+  renderPvp();
+}
+function closePvpFloat(){ if(pvfWin && !pvfWin.closed) pvfWin.close(); pvfWin = null; }
+
+function pvfRender(){
+  if(!pvfWin || pvfWin.closed || !pxf) return;
+  const f = pxf, n = Number(f.mode[0]);
+  const row = (kind, label, cls) => `<div class="pf-sec">${label}</div><div class="pf-row">${f[kind].map((id, i) =>
+    `<button type="button" class="pf-face${id ? ' set' : ''} ${cls || ''}" data-k="${kind}" data-i="${i}" title="${id ? esc(charName(id)) : 'Escolher personagem'}">${id ? faceHTML(id, cls ? 36 : 44) : '+'}</button>`).join('')}</div>`;
+  pvfWin.document.getElementById('pvfRoot').innerHTML = `
+    <div class="pf-top"><div class="pf-seg">${PV_MODES.map(md => `<button type="button" data-mode="${md}" aria-pressed="${f.mode === md}">${pvModeLabel(md)}</button>`).join('')}</div>
+      <label class="pf-chk"><input type="checkbox" id="pfRanked"${f.ranked ? ' checked' : ''}> Ranked</label></div>
+    ${row('mine', 'Meu time')}${row('theirs', 'Time adversário')}
+    ${f.ranked ? row('bans', 'Nossos bans (opcional)', 'ban') + row('bansE', 'Bans do rival (opcional)', 'ban') : ''}
+    <div class="pf-res"><button type="button" class="w" data-r="w"${pvfPending ? ' disabled' : ''}>Vitória</button><button type="button" class="l" data-r="l"${pvfPending ? ' disabled' : ''}>Derrota</button></div>
+    <div class="pf-msg${f.err ? ' err' : ''}">${esc(f.msg)}${f.last && !f.err ? ' <button type="button" data-undo>Desfazer</button>' : ''}</div>
+    <div class="pf-tools"><label class="pf-chk"><input type="checkbox" id="pfKeep"${f.keep ? ' checked' : ''}> Manter meu time</label><button type="button" data-clear>Limpar tudo</button></div>`;
+}
+function pvfSetMode(md){
+  const n = Number(md[0]), fit = (a) => Array.from({length: n}, (_, i) => a[i] || '');
+  pxf.mode = md; pxf.mine = fit(pxf.mine); pxf.theirs = fit(pxf.theirs); pvKept.mode = md;
+}
+function pvfChange(e){
+  if(!pxf) return;
+  if(e.target.id === 'pfRanked'){ pxf.ranked = e.target.checked; pvKept.ranked = pxf.ranked; pvfRender(); }
+  else if(e.target.id === 'pfKeep'){ pxf.keep = e.target.checked; }
+}
+function pvfPick(kind, i){
+  const f = pxf, tag = {mine: 'Meu time', theirs: 'Rival', bans: 'Nosso ban', bansE: 'Ban do rival'}[kind];
+  const seq = (kind === 'mine' || kind === 'theirs') && !f[kind][i];   // slot vazio: segue pelos próximos; preenchido: troca só ele
+  runPicker({doc: pvfWin.document, count: f[kind].length, start: i, single: !seq,
+    label: n => `${tag} · ${n + 1}`, get: n => f[kind][n],
+    set: (n, id) => { if(id) f[kind].forEach((x, k) => { if(k !== n && x === id) f[kind][k] = ''; }); f[kind][n] = id; f.msg = ''; pvfRender(); },
+    onEnd: pvfRender});
+}
+function pvfClick(e){
+  if(!pxf || pvfPending) return;
+  const t = e.target, f = pxf;
+  const md = t.closest('[data-mode]'); if(md){ pvfSetMode(md.dataset.mode); pvfRender(); return; }
+  const fc = t.closest('.pf-face'); if(fc){ pvfPick(fc.dataset.k, Number(fc.dataset.i)); return; }
+  if(t.closest('[data-clear]')){ Object.assign(f, {mine: f.mine.map(() => ''), theirs: f.theirs.map(() => ''), bans: ['', '', '', ''], bansE: ['', '', '', ''], msg: ''}); pvfRender(); return; }
+  if(t.closest('[data-undo]') && f.last){ send({t: 'pvp_del', id: f.last}); f.last = null; f.msg = 'Último match apagado.'; pvfRender(); return; }
+  const rb = t.closest('[data-r]');
+  if(!rb) return;
+  f.err = true;
+  if(f.mine.some(x => !x) || f.theirs.some(x => !x)){ f.msg = 'Escolha todos os personagens dos dois times.'; pvfRender(); return; }
+  const match = {mode: f.mode, ranked: f.ranked, date: todayStr(), result: rb.dataset.r, mine: [...f.mine], theirs: [...f.theirs],
+    bans: f.ranked ? f.bans.filter(Boolean) : [], bansE: f.ranked ? f.bansE.filter(Boolean) : [], note: ''};
+  f.err = false; f.pend = match;
+  if(!send({t: 'pvp_save', match})){ f.err = true; f.msg = 'Sem conexão com o servidor.'; f.pend = null; pvfRender(); return; }
+  pvfPending = true; pvfRender();
+}
+function pvfSaved(msg){
+  const f = pxf; pvfPending = false;
+  if(!f || !f.pend) return;
+  const m = f.pend; f.pend = null;
+  pvKept = {mode: m.mode, ranked: m.ranked, date: m.date};
+  f.last = msg && msg.id ? msg.id : null; f.err = false;
+  f.msg = `✓ ${m.result === 'w' ? 'Vitória' : 'Derrota'} ${pvModeLabel(m.mode)}${m.ranked ? ' ranked' : ''} salva.`;
+  f.theirs = f.theirs.map(() => ''); f.bans = ['', '', '', '']; f.bansE = ['', '', '', ''];
+  if(!f.keep) f.mine = f.mine.map(() => '');
+  pvfRender();
+}
+function pvfFailed(){
+  const f = pxf; pvfPending = false;
+  if(f){ f.pend = null; f.err = true; f.msg = 'Não foi possível salvar. Confira os dados e tente de novo.'; pvfRender(); }
 }

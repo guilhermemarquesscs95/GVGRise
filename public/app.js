@@ -298,7 +298,7 @@ function onServerMessage(ev){
     case 'pve_error': onPveError(msg.reason); return;
     case 'pvp': onPvp(msg.list || []); return;
     case 'pvp_dirty': onPvpDirty(); return;
-    case 'pvp_saved': onPvpSaved(); return;
+    case 'pvp_saved': onPvpSaved(msg); return;
     case 'pvp_error': onPvpError(); return;
     case 'battle_saved': onBattleSaved(msg.id); return;
     case 'battle_error': onBattleError(); return;
@@ -1130,6 +1130,7 @@ function buildFloatingDoc(win, map, team){
 
 async function toggleFloating(){
   if(pipWin && !pipWin.closed){ pipWin.close(); return; }
+  if(typeof closePvpFloat === 'function') closePvpFloat();
   if(!('documentPictureInPicture' in window)){
     showPipNote('Modo flutuante clicável requer Chrome ou Edge atualizado (versão 116 ou mais recente) no computador.', true);
     return;

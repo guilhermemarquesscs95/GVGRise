@@ -67,3 +67,6 @@ No topo da aba PvP: os 3 melhores personagens do filtro atual (dois lados somado
 - **Nossa equipe no marcador:** seis bolinhas com os nicks da escala; toque para escolher/trocar o personagem de cada um.
 - **Captura de dados:** "Iniciar captura de dados" liga um registro compartilhado pela equipe. Enquanto está ligado, toda troca de personagem (nossa ou do rival) fica registrada. "Finalizar" (quem tem a permissão Lançar batalhas) abre o popup com adversário e resultado e lança a luta na Análise com mapa, equipe, jogadores e a composição do início da luta; as trocas ficam na batalha ("Trocas na luta"). A equipe continua com o mesmo mapa para a próxima luta.
 - **Análise:** o botão "Importar equipe" no lançamento de batalha puxa os jogadores confirmados (e os personagens do marcador).
+
+## Modo flutuante do PvP
+Na aba PvP, o botão "Modo flutuante" abre uma janela pequena por cima do jogo (Chrome/Edge 116+ no computador): escolha modalidade e ranked, os personagens dos dois times (tocar num slot vazio preenche em sequência) e toque em Vitória ou Derrota, que já salva o match. Mantém o seu time para a próxima partida (opção "Manter meu time"), tem bans no ranked e botão Desfazer para o último lançamento. O navegador só permite uma janela flutuante por vez: abrir a do PvP fecha a da Cura e vice-versa.
