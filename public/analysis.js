@@ -364,6 +364,7 @@ function historyCard(list){
         <div>${our.length ? facesInline(our, 30) : '<span class="small-dim">' + (isWe(b) ? 'nossa comp. não informada' : 'comp. não informada') + '</span>'}<span class="vs">VS</span>${enemy.length ? facesInline(enemy, 30) : '<span class="small-dim">' + (isWe(b) ? 'rivais não informados' : 'comp. não informada') + '</span>'}</div>
         ${(b.our || []).some(s => s.p) ? `<div class="hist-note">${(b.our || []).filter(s => s.p).map(s => esc(s.p)).join(', ')}</div>` : ''}
         ${(b.enemyP || []).some(Boolean) ? `<div class="hist-note">Rivais: ${b.enemyP.filter(Boolean).map(esc).join(', ')}</div>` : ''}
+        ${(b.trocas || []).length ? `<div class="hist-note">Trocas na luta: ${b.trocas.map(t => `${capClock(t.at * 1000)} ${t.s === 'our' ? esc(t.p || 'nosso') : 'rival'} ${esc(charName(t.from))} → ${esc(charName(t.to))}`).join(' · ')}</div>` : ''}
         ${b.note ? `<div class="hist-note">“${esc(b.note)}”</div>` : ''}
       </div>
       ${can('batalhas') ? `<div class="hist-tools"><button class="mini-btn" data-act="edit" data-v="${b.id}">Editar</button><button class="mini-btn" data-act="del" data-v="${b.id}">Apagar</button></div>` : ''}
@@ -563,7 +564,7 @@ function renderBattleForm(){
     </div>
 
     <div class="sec-head"><span>Nossa composição</span>
-      <span class="filters"><button type="button" class="mini-btn" id="fRepeat">&#8634; Repetir última</button><button type="button" class="mini-btn" id="fSeqOur">&#9654; Preencher seguidos</button></span></div>
+      <span class="filters"><button type="button" class="mini-btn" id="fImportTeam">Importar equipe</button><button type="button" class="mini-btn" id="fRepeat">&#8634; Repetir última</button><button type="button" class="mini-btn" id="fSeqOur">&#9654; Preencher seguidos</button></span></div>
     <datalist id="dlPlayers">${roster.map(p => `<option value="${esc(p.nick)}">`).join('')}</datalist>
     <div class="slot-rows">${SLOT_TAGS.map((t, i) => `
       <div class="slot-row"><span class="tag">${t}</span>
@@ -617,6 +618,7 @@ function renderBattleForm(){
     else if(id === 'fSeqOur') seqForm('our');
     else if(id === 'fSeqEn') seqForm('en');
     else if(id === 'fImport') importFromTracker();
+    else if(id === 'fImportTeam') importTeam();
     else if(id === 'fRepeat') repeatLast();
   });
 }
@@ -648,6 +650,25 @@ function importFromTracker(){
   if(!ENEMY_SLOTS.some(s => cs[s.id])){ formErr(`O marcador do ${TEAMS.find(t => t.id === team).name} está sem personagens agora (ele zera quando o mapa da equipe muda).`); return; }
   ENEMY_SLOTS.forEach((s, i) => { form.enemy[i] = cs[s.id] || ''; updFaceBtn('en', i); });
   $('formErr').classList.add('hidden');
+}
+// puxa da aba Equipes os jogadores já escalados (e os personagens que o marcador mostra para eles)
+function importTeam(){
+  const pl = typeof myPlacement === 'function' ? myPlacement() : null;
+  const team = form.team || (pl && pl.team) || '';
+  if(!team){ formErr('Escolha a equipe acima para importar os jogadores dela.'); return; }
+  const tp = teamPlan(team), name = TEAMS.find(t => t.id === team).name;
+  if(!tp.slots.some(Boolean)){ formErr(`A ${name} ainda não tem jogadores na aba Equipes.`); return; }
+  const oc = (state.ourc && state.ourc[team]) || {};
+  SLOT_TAGS.forEach((_, i) => {
+    form.our[i] = {p: tp.slots[i] || '', c: oc[i] || form.our[i].c || ''};
+    const inp = $(`fp-${i}`); if(inp) inp.value = form.our[i].p;
+    updFaceBtn('our', i);
+  });
+  form.team = team; const ft = $('fTeam'); if(ft) ft.value = team;
+  const mp = tp.map || state.maps[team];
+  if(!form.map && mp){ form.map = mp; const fm = $('fMap'); if(fm) fm.value = mp; }
+  if(typeof teamConfirmed === 'function' && !teamConfirmed(tp)) formErr(`Importado, mas a ${name} ainda não foi confirmada nesta semana.`);
+  else $('formErr').classList.add('hidden');
 }
 function repeatLast(){
   const pool = [...battles].filter(b => isWe(b) && (b.our || []).length).sort((a, b) => b.ts - a.ts);

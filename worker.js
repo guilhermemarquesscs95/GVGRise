@@ -171,6 +171,18 @@ function sanitizeTeamPlan(raw, roster) {
   return { map, slots, reserves, leader, confirmed, confirmedAt: confirmed ? Number(r.confirmedAt) || 0 : 0 };
 }
 
+// trocas de personagem durante a luta: { s: "our"|"en", k: posição 0..5, p: nick (nossa), from, to, at: segundos desde o início }
+function cleanTrocas(arr) {
+  const out = [];
+  for (const t of (Array.isArray(arr) ? arr : []).slice(0, 40)) {
+    if (!t || (t.s !== "our" && t.s !== "en")) continue;
+    const k = Number(t.k), from = String(t.from ?? ""), to = String(t.to ?? "");
+    if (!(k >= 0 && k <= 5) || !CHAR_RE.test(from) || !CHAR_RE.test(to) || from === to) continue;
+    out.push({ s: t.s, k: Math.floor(k), p: t.s === "our" ? cleanNick(t.p) : "", from, to, at: Math.max(0, Math.min(86400, Math.floor(Number(t.at) || 0))) });
+  }
+  return out;
+}
+
 function sanitizeBattle(b) {
   if (!b || typeof b !== "object") return null;
   const date = String(b.date ?? "");
@@ -210,6 +222,7 @@ function sanitizeBattle(b) {
     our,
     enemy,
     ...(enemyP.some(Boolean) ? { enemyP } : {}),
+    ...(cleanTrocas(b.trocas).length && !third ? { trocas: cleanTrocas(b.trocas) } : {}),
     note: cleanText(b.note, 200),
   };
 }
@@ -310,8 +323,19 @@ export class Room extends DurableObject {
       const saved = await this.ctx.storage.get("data");
       this.data = saved || { maps: {}, points: {}, enemies: {} };
       this.data.chars ||= {};
+      this.data.ourc ||= {}; // personagens da nossa equipe no marcador, por posição (0..5)
+      this.data.cap ||= {}; // captura de dados em andamento, por equipe
     }
     return this.data;
+  }
+
+  // registra uma troca de personagem (só quando já havia um personagem naquela posição e há uma captura em andamento)
+  logSwap(data, team, side, k, p, prev, next, now) {
+    const cap = (data.cap || {})[team];
+    if (!cap || !prev || !next || prev === next || k < 0) return;
+    cap.log = cap.log || [];
+    if (cap.log.length >= 60) return;
+    cap.log.push({ ts: now, s: side, k, p: p || "", from: prev, to: next });
   }
 
   async save() {
@@ -676,6 +700,8 @@ export class Room extends DurableObject {
           data.points[team] = {};
           data.enemies[team] = {};
           data.chars[team] = {};
+          (data.ourc ||= {})[team] = {};
+          delete (data.cap ||= {})[team];
           await this.save();
         }
         this.broadcast({ t: "state", now, data });
@@ -717,10 +743,78 @@ export class Room extends DurableObject {
         if (!TEAM_IDS.includes(team) || !ENEMY_SLOTS.includes(slot)) return;
         if (ch && !CHAR_RE.test(ch)) return;
         const cs = (data.chars[team] ||= {});
+        this.logSwap(data, team, "en", ENEMY_SLOTS.indexOf(slot), "", cs[slot], ch, now);
         if (ch) cs[slot] = ch;
         else delete cs[slot];
         await this.save();
         this.broadcast({ t: "state", now, data });
+        return;
+      }
+
+      // personagem de alguém da NOSSA equipe (posição 0..5 da escala)
+      case "ocar": {
+        const k = Number(msg.slot), ch = String(msg.char ?? "");
+        if (!TEAM_IDS.includes(team) || !(k >= 0 && k <= 5) || !Number.isInteger(k)) return;
+        if (ch && !CHAR_RE.test(ch)) return;
+        const oc = ((data.ourc ||= {})[team] ||= {});
+        const plan = await this.getPlan();
+        this.logSwap(data, team, "our", k, (plan.teams[team] && plan.teams[team].slots[k]) || "", oc[k], ch, now);
+        if (ch) oc[k] = ch;
+        else delete oc[k];
+        await this.save();
+        this.broadcast({ t: "state", now, data });
+        return;
+      }
+
+      // captura de dados da luta: começa, cancela ou finaliza (finalizar já lança na Análise)
+      case "cap_start": {
+        if (!TEAM_IDS.includes(team)) return;
+        (data.cap ||= {})[team] = { startedAt: now, by: a.nick, log: [] };
+        await this.save();
+        this.broadcast({ t: "state", now, data });
+        return;
+      }
+
+      case "cap_cancel": {
+        if (!TEAM_IDS.includes(team)) return;
+        delete (data.cap ||= {})[team];
+        await this.save();
+        this.broadcast({ t: "state", now, data });
+        return;
+      }
+
+      case "cap_finish": {
+        if (!can("batalhas")) return deny();
+        const fail = () => ws.send(JSON.stringify({ t: "cap_error" }));
+        const cap = (data.cap || {})[team];
+        if (!TEAM_IDS.includes(team) || !cap || !data.maps[team]) return fail();
+        const plan = await this.getPlan();
+        const tp = plan.teams[team];
+        const log = cap.log || [];
+        // composição = a do início da luta (o que estava no slot antes da primeira troca); as trocas vão registradas à parte
+        const initial = (side, k, cur) => { const f = log.find((x) => x.s === side && x.k === k); return f ? f.from : cur || ""; };
+        const our = [];
+        for (let k = 0; k < 6; k++) {
+          const p = (tp && tp.slots[k]) || "";
+          const c = initial("our", k, ((data.ourc || {})[team] || {})[k]);
+          if (p || c) our.push({ p, c });
+        }
+        const chars = data.chars[team] || {};
+        const enemy = ENEMY_SLOTS.map((s, k) => initial("en", k, chars[s])).filter(Boolean);
+        const clean = sanitizeBattle({
+          date: new Date(now - 3 * 3600_000).toISOString().slice(0, 10), map: data.maps[team], team, alliance: msg.alliance, result: msg.result,
+          our, enemy, trocas: log.map((x) => ({ ...x, at: Math.round((x.ts - cap.startedAt) / 1000) })), note: msg.note,
+        });
+        if (!clean) return fail();
+        const count = (await this.ctx.storage.list({ prefix: "b:", limit: MAX_BATTLES + 1 })).size;
+        if (count >= MAX_BATTLES) return fail();
+        const id = now.toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, "0");
+        await this.ctx.storage.put("b:" + id, { ...clean, id, ts: now, by: a.nick });
+        delete data.cap[team];
+        await this.save();
+        ws.send(JSON.stringify({ t: "cap_done", id, trocas: (clean.trocas || []).length }));
+        this.broadcast({ t: "state", now, data });
+        this.broadcast({ t: "battles_dirty" });
         return;
       }
 
@@ -785,6 +879,9 @@ export class Room extends DurableObject {
         const roster = await this.getRoster();
         const plan = await this.getPlan();
         const mine = sanitizeTeamPlan(msg.plan, roster);
+        const prevT = (await this.getPlan()).teams[team];
+        const wasOn = !!(prevT && prevT.confirmed && prevT.confirmedAt >= gvgWeekStart(Date.now()));
+        const prevMap = prevT ? prevT.map : "";
         mine.confirmedAt = mine.confirmed ? Date.now() : 0;
         const taken = new Set([...mine.slots, ...mine.reserves].filter(Boolean));
         plan.teams[team] = mine;
@@ -797,6 +894,17 @@ export class Room extends DurableObject {
           plan.teams[t] = sanitizeTeamPlan({ ...o, slots: o.slots.map(rm), reserves: o.reserves.map(rm), confirmed: false }, roster);
         }
         await this.ctx.storage.put("plan", plan);
+        // ao confirmar (ou trocar o mapa de uma equipe já confirmada), o mapa já entra no marcador da equipe
+        if (mine.confirmed && mine.map && (!wasOn || prevMap !== mine.map) && data.maps[team] !== mine.map) {
+          data.maps[team] = mine.map;
+          data.points[team] = {};
+          data.enemies[team] = {};
+          data.chars[team] = {};
+          (data.ourc ||= {})[team] = {};
+          delete (data.cap ||= {})[team];
+          await this.save();
+          this.broadcast({ t: "state", now: Date.now(), data });
+        }
         this.broadcast({ t: "plan", plan });
         return;
       }

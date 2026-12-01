@@ -55,9 +55,9 @@ function emptyEnemySlots(){
   return o;
 }
 function emptyState(){
-  const maps = {}, points = {}, enemies = {}, chars = {};
-  TEAMS.forEach(t=>{ maps[t.id] = null; points[t.id] = {}; enemies[t.id] = emptyEnemySlots(); chars[t.id] = {}; });
-  return {maps, points, enemies, chars};
+  const maps = {}, points = {}, enemies = {}, chars = {}, ourc = {}, cap = {};
+  TEAMS.forEach(t=>{ maps[t.id] = null; points[t.id] = {}; enemies[t.id] = emptyEnemySlots(); chars[t.id] = {}; ourc[t.id] = {}; });
+  return {maps, points, enemies, chars, ourc, cap};
 }
 function normalizeState(data){
   const base = emptyState();
@@ -67,6 +67,8 @@ function normalizeState(data){
       if(data.points && data.points[t.id]) base.points[t.id] = Object.assign({}, data.points[t.id]);
       if(data.enemies && data.enemies[t.id]) Object.assign(base.enemies[t.id], data.enemies[t.id]);
       if(data.chars && data.chars[t.id]) base.chars[t.id] = Object.assign({}, data.chars[t.id]);
+      if(data.ourc && data.ourc[t.id]) base.ourc[t.id] = Object.assign({}, data.ourc[t.id]);
+      if(data.cap && data.cap[t.id]) base.cap[t.id] = data.cap[t.id];
     });
   }
   return base;
@@ -254,6 +256,7 @@ function onServerMessage(ev){
     case 'perms':
       myPerms = Array.isArray(msg.perms) ? msg.perms : ['cura'];
       updateAdminUI();
+      if(typeof renderCapture === 'function') renderCapture();
       showBanner('Suas permissões foram atualizadas.');
       return;
     case 'avatar': setAvatar(msg.nick, msg.avatar); return;
@@ -299,6 +302,8 @@ function onServerMessage(ev){
     case 'pvp_error': onPvpError(); return;
     case 'battle_saved': onBattleSaved(msg.id); return;
     case 'battle_error': onBattleError(); return;
+    case 'cap_done': if(typeof onCapDone === 'function') onCapDone(msg); return;
+    case 'cap_error': if(typeof onCapError === 'function') onCapError(); return;
     case 'state': {
       if(msg.now){
         const cand = msg.now - Date.now();
@@ -351,6 +356,7 @@ function onStateChanged(prevMap){
     }
   }
   renderPresence();
+  if(typeof renderCapture === 'function') renderCapture();
   if(typeof onLiveStateChanged === 'function') onLiveStateChanged();
 }
 
@@ -729,6 +735,8 @@ function selectMap(mapId){
     state.points[myTeam] = {};
     state.enemies[myTeam] = emptyEnemySlots();
     state.chars[myTeam] = {};
+    state.ourc[myTeam] = {};
+    delete state.cap[myTeam];
   }
   alertedFor = {};
   enterPointsScreen();
@@ -749,6 +757,7 @@ function enterPointsScreen(){
   pointsScreen.classList.remove('hidden');
   topBarInfo.innerHTML = `${team.name} <span class="dim">·</span> ${map.name}`;
   buildEnemyRow(document, enemyRow, 0, true);
+  if(typeof renderCapture === 'function') renderCapture();
 
   if(map.points.length === 0){
     pointsHolder.innerHTML = `<div class="placeholder">${map.name} não tem pontos de cura para monitorar.</div>`;
@@ -1166,6 +1175,7 @@ function onTick(){
   tickN++;
   renderTimers();
   renderEnemies();
+  if(typeof renderCapClock === 'function') renderCapClock();
   if(tickN % 25 === 0) keepAlive();
 }
 function startTicker(){

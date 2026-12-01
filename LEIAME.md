@@ -61,3 +61,9 @@ Na aba Usuários e Permissões o admin vê "Acessos dos players": por semana (se
 
 ## Top 3 do PvP
 No topo da aba PvP: os 3 melhores personagens do filtro atual (dois lados somados), ordenados pela nota de confiança de Wilson, com mínimo de 3 partidas. Partidas espelhadas ficam de fora.
+
+## Automação do marcador e captura de dados
+- **Time e mapa automáticos:** ao confirmar a equipe (aba Equipes), o servidor já coloca o mapa dela no marcador e quem está na escala entra sozinho na própria equipe ao logar (ou na hora, se já estiver online). Reconfirmar com o mesmo mapa não derruba um mapa escolhido depois.
+- **Nossa equipe no marcador:** seis bolinhas com os nicks da escala; toque para escolher/trocar o personagem de cada um.
+- **Captura de dados:** "Iniciar captura de dados" liga um registro compartilhado pela equipe. Enquanto está ligado, toda troca de personagem (nossa ou do rival) fica registrada. "Finalizar" (quem tem a permissão Lançar batalhas) abre o popup com adversário e resultado e lança a luta na Análise com mapa, equipe, jogadores e a composição do início da luta; as trocas ficam na batalha ("Trocas na luta"). A equipe continua com o mesmo mapa para a próxima luta.
+- **Análise:** o botão "Importar equipe" no lançamento de batalha puxa os jogadores confirmados (e os personagens do marcador).

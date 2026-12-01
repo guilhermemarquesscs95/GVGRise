@@ -45,7 +45,13 @@ function setPlan(p){
   if(currentTab === 'equipes') renderTeams();
   renderMyTeamCard();
   if(!selectionScreen.classList.contains('hidden') && myTeam) renderMapSection();
+  // a escala confirmada com você dentro leva você sozinho para a sua equipe (o mapa já entra pelo servidor)
+  const pl = myPlacement(), key = pl ? pl.team + ':' + pl.kind + pl.idx : '';
+  if(gotState && key && key !== lastPlaceKey){ lastPlaceKey = key; if(myTeam !== pl.team) selectTeam(pl.team); }
+  else if(!key) lastPlaceKey = '';
+  if(typeof renderCapture === 'function') renderCapture();
 }
+let lastPlaceKey = '';
 
 /* ---------- o que vale para a pessoa logada ---------- */
 
@@ -76,6 +82,7 @@ function plannedMapFor(tid){
 // ao entrar, já deixa a pessoa na equipe dela
 function autoPickMyTeam(){
   const pl = myPlacement();
+  if(pl) lastPlaceKey = pl.team + ':' + pl.kind + pl.idx;
   if(pl && myTeam !== pl.team) selectTeam(pl.team);
 }
 
