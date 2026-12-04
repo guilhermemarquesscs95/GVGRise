@@ -70,3 +70,6 @@ No topo da aba PvP: os 3 melhores personagens do filtro atual (dois lados somado
 
 ## Modo flutuante do PvP
 Na aba PvP, o botão "Modo flutuante" abre uma janela pequena por cima do jogo (Chrome/Edge 116+ no computador): escolha modalidade e ranked, os personagens dos dois times (tocar num slot vazio preenche em sequência) e toque em Vitória ou Derrota, que já salva o match. Mantém o seu time para a próxima partida (opção "Manter meu time"), tem bans no ranked e botão Desfazer para o último lançamento. O navegador só permite uma janela flutuante por vez: abrir a do PvP fecha a da Cura e vice-versa.
+
+## Reset dos personagens do Controle de Cura
+Os personagens marcados no marcador (rivais e a nossa equipe) voltam a ficar vazios, só com os botões normais, (1) depois que uma luta nova da equipe, no mapa que está no marcador, é lançada na Análise (inclusive pelo "Finalizar" da captura) e (2) na virada de domingo para segunda, 00:00 de Brasília, para todas as equipes (também zera capturas em andamento). O mapa, a escala e os tempos de morte não mudam. Editar uma luta antiga não zera nada.

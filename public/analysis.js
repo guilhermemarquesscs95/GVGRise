@@ -647,7 +647,7 @@ function importFromTracker(){
   const team = form.team;
   if(!team){ formErr('Escolha a equipe acima para importar os personagens que foram marcados no marcador de mortes.'); return; }
   const cs = (state.chars && state.chars[team]) || {};
-  if(!ENEMY_SLOTS.some(s => cs[s.id])){ formErr(`O marcador do ${TEAMS.find(t => t.id === team).name} está sem personagens agora (ele zera quando o mapa da equipe muda).`); return; }
+  if(!ENEMY_SLOTS.some(s => cs[s.id])){ formErr(`O marcador do ${TEAMS.find(t => t.id === team).name} está sem personagens agora (ele zera quando o mapa da equipe muda, depois que a luta é lançada e na virada de domingo para segunda).`); return; }
   ENEMY_SLOTS.forEach((s, i) => { form.enemy[i] = cs[s.id] || ''; updFaceBtn('en', i); });
   $('formErr').classList.add('hidden');
 }

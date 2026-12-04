@@ -140,6 +140,23 @@ function gvgWeekStart(now) {
   const dow = (d.getUTCDay() + 6) % 7; // segunda = 0
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow) + off;
 }
+// Controle de Cura: os personagens marcados (rivais e nossos) zeram na virada de domingo para segunda (00:00 de Brasília).
+// Devolve "reset" quando zerou, "init" na primeira vez (só marca a semana, sem apagar nada) e "" se não mudou nada.
+function weeklyFacesReset(data, now) {
+  const wk = gvgWeekStart(now);
+  if (data.weekReset === undefined) { data.weekReset = wk; return "init"; }
+  if (data.weekReset >= wk) return "";
+  data.weekReset = wk;
+  data.chars = {};
+  data.ourc = {};
+  data.cap = {};
+  return "reset";
+}
+// depois de lançar uma luta da equipe, os personagens do marcador dela voltam a ficar vazios (os botões e o mapa continuam)
+function clearFaces(data, team) {
+  (data.chars ||= {})[team] = {};
+  (data.ourc ||= {})[team] = {};
+}
 // escala das equipes: { "1": { map, slots[6], reserves[2], leader, confirmed }, ... }
 function emptyTeamPlan() {
   return { map: "", slots: Array(MAIN_SLOTS).fill(""), reserves: Array(RESERVE_SLOTS).fill(""), leader: "", confirmed: false, confirmedAt: 0 };
@@ -625,6 +642,9 @@ export class Room extends DurableObject {
       ws.serializeAttachment(a);
       if (!isAdmin) await this.bumpStats(nick, "login");
       const data = await this.getData();
+      if (weeklyFacesReset(data, now)) await this.save();
+    const wkr = weeklyFacesReset(data, now);
+    if (wkr) { await this.save(); if (wkr === "reset") this.broadcast({ t: "state", now, data }); }
       const cargos = await this.getCargos();
       const plan = await this.getPlan();
       const mine = accounts[nick.toLowerCase()];
@@ -811,6 +831,7 @@ export class Room extends DurableObject {
         const id = now.toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, "0");
         await this.ctx.storage.put("b:" + id, { ...clean, id, ts: now, by: a.nick });
         delete data.cap[team];
+        clearFaces(data, team);
         await this.save();
         ws.send(JSON.stringify({ t: "cap_done", id, trocas: (clean.trocas || []).length }));
         this.broadcast({ t: "state", now, data });
@@ -1054,6 +1075,12 @@ export class Room extends DurableObject {
           rec = { ...clean, id, ts: now, by: a.nick };
         }
         await this.ctx.storage.put("b:" + id, rec);
+        // luta nova de uma equipe nossa no mapa que está no marcador: zera os personagens marcados dela
+        if (!(msg.battle && msg.battle.id) && rec.team && TEAM_IDS.includes(rec.team) && data.maps[rec.team] === rec.map) {
+          clearFaces(data, rec.team);
+          await this.save();
+          this.broadcast({ t: "state", now, data });
+        }
         ws.send(JSON.stringify({ t: "battle_saved", id }));
         this.broadcast({ t: "battles_dirty" });
         return;
