@@ -4,10 +4,11 @@ const PERM_DEFS = [
   {id: 'cura',     label: 'Usar o Controle de Cura',  hint: 'marcar pontos de cura, mortes e personagens, escolher o mapa na ferramenta'},
   {id: 'equipes',  label: 'Gerenciar Equipes',        hint: 'montar equipes, trocar o mapa de cada uma, definir capitão e confirmar'},
   {id: 'alianca',  label: 'Gerenciar Aliança',        hint: 'adicionar e remover membros, mudar funções e cargos'},
-  {id: 'batalhas', label: 'Lançar batalhas',          hint: 'criar, editar e excluir batalhas na Análise'}
+  {id: 'batalhas', label: 'Lançar batalhas',          hint: 'criar, editar e excluir batalhas na Análise'},
+  {id: 'pontos',   label: 'Renomear pontos de cura',  hint: 'trocar o nome dos pontos de cura de cada mapa (Norte, Sul, Bar...)'}
 ];
 const PERM_PRESETS = [
-  {id: 'lider',    label: 'Líder',    perms: ['cura', 'equipes', 'alianca', 'batalhas']},
+  {id: 'lider',    label: 'Líder',    perms: ['cura', 'equipes', 'alianca', 'batalhas', 'pontos']},
   {id: 'oficial',  label: 'Oficial',  perms: ['cura', 'equipes', 'batalhas']},
   {id: 'oldsinker', label: 'Oldsinker', perms: ['cura']}
 ];
@@ -17,6 +18,12 @@ let statsData = null, statsWeek = 0;
 const STAT_LABEL = {cura: 'Controle de Cura', equipes: 'Equipes', analise: 'Análise', alianca: 'Aliança', personagens: 'Personagens', pvp: 'PvP', pve: 'PVE'};
 function onStats(msg){ statsData = msg.weeks || []; if(statsWeek >= statsData.length) statsWeek = 0; if(uiMode === 'app' && currentTab === 'usuarios') renderUsers(); }
 const wkLabel = (ms) => { const d = (t) => new Date(t - 3 * 3600_000).toISOString().slice(5, 10).split('-').reverse().join('/'); return `${d(ms)} a ${d(ms + 6 * 86400_000)}`; };
+
+function pointNamesCardHTML(){
+  const n = Object.values(state.pointNames || {}).reduce((a, m) => a + Object.keys(m).length, 0);
+  return `<div class="an-card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Nomes dos pontos de cura</h3><button type="button" class="mini-btn on" data-act="pointnames">&#9998; Editar nomes</button></div>
+    <p class="sub">Troque o nome dos pontos de cura de cada mapa (ex.: "Norte" vira "Bar de cima"). ${n ? `${n} ponto${n === 1 ? '' : 's'} com nome personalizado.` : 'Nenhum nome personalizado ainda.'} Para liberar a edição a um membro, marque a permissão "Renomear pontos de cura" (o preset Líder já inclui).</p></div>`;
+}
 
 function statsCardHTML(){
   if(!statsData) return '<div class="an-card"><div class="empty-box">Carregando acessos...</div></div>';
@@ -86,6 +93,7 @@ function renderUsers(){
       <div class="small-dim" style="color:var(--text);margin-bottom:4px"><b>${users.length}</b> contas · <b>${users.length - waiting}</b> com senha pessoal · <b>${waiting}</b> aguardando o primeiro acesso</div>
       <div class="small-dim">Todo membro vê todas as abas. Aqui você define o que cada um pode <b>fazer</b>. No primeiro acesso a pessoa entra com a senha padrão do grupo e é obrigada a criar a sua. "Definir senha" cria uma nova senha para o membro (as senhas ficam protegidas: dá para trocar, não para ver). "Resetar senha" apaga a senha pessoal e ele volta ao primeiro acesso.</div>
     </div>
+    ${pointNamesCardHTML()}
     ${statsCardHTML()}
     <input class="nick-input" id="usSearch" type="search" placeholder="Buscar membro…" value="${esc(usFilter)}" style="max-width:240px;padding:8px 10px;margin-bottom:12px" autocomplete="off">
     <div id="usList">${usersListHTML()}</div>
@@ -120,6 +128,7 @@ tabUsuarios.addEventListener('click', (e) => {
   if(!isAdmin) return;
   const b = e.target.closest('button[data-act]');
   if(!b) return;
+  if(b.dataset.act === 'pointnames'){ openPointNames(); return; }
   const nick = b.closest('.us-card').dataset.nick;
   if(b.dataset.act === 'preset'){
     const p = PERM_PRESETS.find(x => x.id === b.dataset.preset);
@@ -130,3 +139,24 @@ tabUsuarios.addEventListener('click', (e) => {
     if(confirm(`Resetar a senha de ${nick}? No próximo acesso ela entra com a senha padrão do grupo e cria outra.`)) send({t: 'pw_reset', nick});
   }
 });
+
+/* ---------- nomes dos pontos de cura (admin ou quem tem a permissão "pontos") ---------- */
+function openPointNames(){
+  if(!can('pontos')) return;
+  const cur = state.pointNames || {};
+  const maps = MAPS.filter(m => m.points.length);
+  openModal(`<h3>Nomes dos pontos de cura</h3>
+    <p class="sub">Deixe em branco para usar o nome padrão. Vale para todo mundo (até ${POINT_NAME_MAX} letras).</p>
+    <div class="pn-list">${maps.map(m => `<div class="pn-map"><div class="pn-mname">${esc(m.name)}</div>${m.points.map(p => `<label class="pn-row"><span>${esc(p.def)}</span><input class="nick-input pn-in" type="text" maxlength="${POINT_NAME_MAX}" data-m="${m.id}" data-p="${p.id}" placeholder="${esc(p.def)}" value="${esc((cur[m.id] || {})[p.id] || '')}"></label>`).join('')}</div>`).join('')}</div>
+    <div class="modal-actions"><button class="primary-btn" id="pnSave" type="button">Salvar nomes</button><button class="ghost-btn" id="pnReset" type="button">Voltar tudo ao padrão</button><button class="ghost-btn" id="pnBack" type="button">Cancelar</button></div>`, true);
+  $('pnBack').addEventListener('click', closeModal);
+  $('pnReset').addEventListener('click', () => document.querySelectorAll('#modalBox .pn-in').forEach(i => { i.value = ''; }));
+  $('pnSave').addEventListener('click', () => {
+    const names = {};
+    document.querySelectorAll('#modalBox .pn-in').forEach(i => { const v = i.value.trim(); if(v) (names[i.dataset.m] ||= {})[i.dataset.p] = v; });
+    if(send({t: 'point_names_set', names})){ closeModal(); showBanner('Nomes dos pontos salvos.'); }
+  });
+}
+// botão para quem pode renomear, na aba Controle de Cura
+function updatePointNamesBtn(){ const b = $('ptNamesBar'); if(b) b.classList.toggle('hidden', !can('pontos')); }
+document.addEventListener('click', (e) => { if(e.target.closest('#ptNamesBtn')) openPointNames(); });

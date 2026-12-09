@@ -597,3 +597,11 @@ button.pt-boss{cursor:pointer;} .pt-boss i{font-style:normal;} .pt-boss b{color:
 .cap-dot{width:10px;height:10px;border-radius:50%;background:#E5484D;animation:capb 1.2s infinite}@keyframes capb{50%{opacity:.25}}
 .cap-t{font-family:'JetBrains Mono',monospace;font-weight:700}
 .our-row{display:flex;gap:8px;flex-wrap:wrap}.our-row .face-cell{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--dim,#8a99a8);max-width:64px;text-align:center;overflow:hidden}
+
+/* nomes dos pontos de cura */
+#ptNamesBar{margin:0 0 10px}
+.pn-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;max-height:56vh;overflow:auto;margin:10px 0}
+.pn-map{background:var(--panel-2,#131A22);border:1px solid var(--hairline,#232D38);border-radius:10px;padding:10px}
+.pn-mname{font-weight:700;margin-bottom:6px}
+.pn-row{display:grid;grid-template-columns:78px 1fr;gap:8px;align-items:center;margin:5px 0;font-size:12px;color:var(--dim,#7E93A7)}
+.pn-in{padding:6px 8px}

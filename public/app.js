@@ -59,8 +59,21 @@ function emptyState(){
   TEAMS.forEach(t=>{ maps[t.id] = null; points[t.id] = {}; enemies[t.id] = emptyEnemySlots(); chars[t.id] = {}; ourc[t.id] = {}; });
   return {maps, points, enemies, chars, ourc, cap};
 }
+const POINT_NAME_MAX = 24;
+MAPS.forEach(m => m.points.forEach(p => { p.def = p.label; }));
+let pointNamesSig = '', pointNamesDirty = false;
+// nomes personalizados dos pontos (definidos por quem tem a permissão) valem por cima dos nomes padrão
+function applyPointNames(names){
+  const sig = JSON.stringify(names || {});
+  if(sig === pointNamesSig) return;
+  pointNamesSig = sig; pointNamesDirty = true;
+  MAPS.forEach(m => m.points.forEach(p => { p.label = ((names || {})[m.id] || {})[p.id] || p.def; }));
+}
+
 function normalizeState(data){
   const base = emptyState();
+  base.pointNames = (data && data.pointNames && typeof data.pointNames === 'object') ? data.pointNames : {};
+  applyPointNames(base.pointNames);
   if(data){
     TEAMS.forEach(t=>{
       if(data.maps && data.maps[t.id]) base.maps[t.id] = data.maps[t.id];
@@ -344,8 +357,11 @@ function setAlliance(list, cargoList){
 
 function onStateChanged(prevMap){
   const cur = currentMapId();
+  const namesChanged = pointNamesDirty; pointNamesDirty = false;
   if(myTeam){
-    if(cur && !browsing && cur !== prevMap){
+    if(cur && !browsing && namesChanged && cur === prevMap && !pointsScreen.classList.contains('hidden')){
+      enterPointsScreen();            // renomearam os pontos: refaz os cartões e a janela flutuante
+    } else if(cur && !browsing && cur !== prevMap){
       alertedFor = {};
       enterPointsScreen();            // alguém da equipe escolheu (ou trocou) o mapa
     } else if(cur && !browsing && pointsScreen.classList.contains('hidden')){
@@ -394,6 +410,7 @@ function setTab(t){
 function applyTab(){
   if(uiMode !== 'app') return;
   tabsBar.querySelector('[data-tab="usuarios"]').hidden = !isAdmin;
+  if(typeof updatePointNamesBtn === 'function') updatePointNamesBtn();
   if(currentTab === 'usuarios' && !isAdmin) currentTab = 'cura';
   tabCura.classList.toggle('hidden', currentTab !== 'cura');
   tabEquipes.classList.toggle('hidden', currentTab !== 'equipes');

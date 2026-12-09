@@ -40,9 +40,16 @@ const MAX_BATTLES = 5000;
 const MAX_PVP = 10000;
 const PVP_MODES = { "1v1": 1, "2v2": 2, "3v3": 3 };
 const STAT_TABS = ["cura", "equipes", "analise", "alianca", "personagens", "pvp", "pve"];
-const PERMS = ["cura", "equipes", "alianca", "batalhas"]; // o que um membro pode fazer (o admin faz tudo + gerencia usuários)
+const PERMS = ["cura", "equipes", "alianca", "batalhas", "pontos"]; // o que um membro pode fazer (o admin faz tudo + gerencia usuários)
 const ALL_PERMS = [...PERMS, "usuarios"];
 const DEFAULT_PERMS = ["cura"];
+// pontos de cura de cada mapa (os ids são fixos; o nome pode ser trocado por quem tem a permissão "pontos")
+const POINT_IDS = {
+  whisk_peak: ["a", "c"], foosha: ["norte", "sul"], shells_town: ["unico"], orange_town: ["a", "b", "c"], cocoyasi: ["unico"],
+  drum_island: ["ferreiro", "bar1", "bar2"], alubarna: ["norte", "sul"], water7: ["leste", "oeste"], enies_lobby: ["unico"],
+  sabaody: ["norte", "sudoeste", "sudeste"],
+};
+const POINT_NAME_MAX = 24;
 const PW_MIN = 8;
 const PW_MAX = 64;
 const PBKDF2_ITER = 10000;
@@ -787,6 +794,25 @@ export class Room extends DurableObject {
       }
 
       // captura de dados da luta: começa, cancela ou finaliza (finalizar já lança na Análise)
+      // nomes personalizados dos pontos de cura: { mapa: { ponto: "nome" } }; nome vazio volta ao padrão
+      case "point_names_set": {
+        if (!can("pontos")) return deny();
+        const out = {};
+        const src = msg.names && typeof msg.names === "object" ? msg.names : {};
+        for (const [mapId, ids] of Object.entries(POINT_IDS)) {
+          const row = src[mapId];
+          if (!row || typeof row !== "object") continue;
+          for (const pid of ids) {
+            const label = cleanText(row[pid], POINT_NAME_MAX);
+            if (label) (out[mapId] ||= {})[pid] = label;
+          }
+        }
+        data.pointNames = out;
+        await this.save();
+        this.broadcast({ t: "state", now, data });
+        return;
+      }
+
       case "cap_start": {
         if (!TEAM_IDS.includes(team)) return;
         (data.cap ||= {})[team] = { startedAt: now, by: a.nick, log: [] };

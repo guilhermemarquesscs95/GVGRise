@@ -76,3 +76,6 @@ Os personagens marcados no marcador (rivais e a nossa equipe) voltam a ficar vaz
 
 ## Ocultar inimigos no flutuante da Cura
 No cabeçalho da janela flutuante do Controle de Cura há o botão "Ocultar inimigos" / "Mostrar inimigos". Ele esconde só na janela flutuante as bolinhas de morte dos inimigos (e o lápis de escolher personagens); os relógios de cura continuam. A escolha fica guardada no navegador de cada pessoa, e a página principal continua mostrando tudo.
+
+## Nomes dos pontos de cura (só para quem tem a permissão)
+Nova permissão "Renomear pontos de cura" (`pontos`), incluída no preset Líder. Quem a tem (e o admin) vê o botão "Nomes dos pontos de cura" no topo do Controle de Cura; o admin também tem o card na aba Usuários e Permissões. O editor lista os pontos de todos os mapas; nome em branco volta ao padrão (até 24 letras). O nome novo vale na hora para todos, nos cartões e na janela flutuante. Quem já era Líder antes precisa ter o preset Líder aplicado de novo (ou a permissão marcada) para ganhar o botão.
