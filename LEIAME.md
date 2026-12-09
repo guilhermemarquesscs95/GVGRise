@@ -73,3 +73,6 @@ Na aba PvP, o botão "Modo flutuante" abre uma janela pequena por cima do jogo (
 
 ## Reset dos personagens do Controle de Cura
 Os personagens marcados no marcador (rivais e a nossa equipe) voltam a ficar vazios, só com os botões normais, (1) depois que uma luta nova da equipe, no mapa que está no marcador, é lançada na Análise (inclusive pelo "Finalizar" da captura) e (2) na virada de domingo para segunda, 00:00 de Brasília, para todas as equipes (também zera capturas em andamento). O mapa, a escala e os tempos de morte não mudam. Editar uma luta antiga não zera nada.
+
+## Ocultar inimigos no flutuante da Cura
+No cabeçalho da janela flutuante do Controle de Cura há o botão "Ocultar inimigos" / "Mostrar inimigos". Ele esconde só na janela flutuante as bolinhas de morte dos inimigos (e o lápis de escolher personagens); os relógios de cura continuam. A escolha fica guardada no navegador de cada pessoa, e a página principal continua mostrando tudo.

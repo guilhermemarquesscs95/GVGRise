@@ -103,6 +103,9 @@ let loginTimer = null, bootTimer = null;
 let soundOn = true;
 let alertedFor = {};
 let pipWin = null;
+// cada pessoa escolhe se quer ver o marcador de mortes dos inimigos na janela flutuante (fica guardado neste navegador)
+let pipHideEnemies = false;
+try{ pipHideEnemies = localStorage.getItem('gvg.pipHideEnemies') === '1'; }catch(e){}
 let gotState = false;
 let browsing = false;         // true enquanto a pessoa está escolhendo time/mapa de propósito
 let faceEdit = false;         // escolhendo personagens dos inimigos
@@ -1065,6 +1068,18 @@ function showPipNote(text, warn){
   pipNote.classList.toggle('warn', !!warn);
 }
 
+// esconde ou mostra as bolinhas dos inimigos só na janela flutuante (a página principal continua com tudo)
+function applyPipHide(doc){
+  const row = doc.getElementById('enemyRow'), btn = doc.getElementById('phideBtn'), edit = doc.getElementById('pfaceBtn');
+  if(!row || !btn) return;
+  if(pipHideEnemies && faceEdit){ closePicker(); toggleFaceEdit(doc); }   // sai da edição de rostos antes de esconder
+  row.classList.toggle('hidden', pipHideEnemies);
+  if(edit) edit.classList.toggle('hidden', pipHideEnemies);
+  btn.classList.toggle('off', pipHideEnemies);
+  btn.textContent = pipHideEnemies ? 'Mostrar inimigos' : 'Ocultar inimigos';
+  btn.title = pipHideEnemies ? 'Mostrar o marcador de mortes dos inimigos' : 'Esconder o marcador de mortes dos inimigos';
+}
+
 function buildFloatingDoc(win, map, team){
   const doc = win.document;
   doc.head.innerHTML = `
@@ -1084,7 +1099,7 @@ function buildFloatingDoc(win, map, team){
       .pbtn{border:none;border-radius:7px;padding:9px 12px;font-weight:700;font-size:11px;color:#0A0E13;cursor:pointer;text-transform:uppercase;background:${team.color};flex:none;}
       .pbtn:active{transform:scale(0.96);}
       .fhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 6px;}
-      .fheader{font-size:11px;color:#7E93A7;}
+      .fheader{font-size:11px;color:#7E93A7;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
       .fedit{background:#131A22;border:1px solid #232D38;color:#EAF1F7;border-radius:7px;font-size:12px;font-weight:700;padding:4px 10px;cursor:pointer;}
       .fedit.on{border-color:#FFD84D;color:#FFD84D;}
       .enemy-row{display:flex;gap:6px;padding:2px 12px 10px;border-bottom:1px solid #232D38;}
@@ -1104,6 +1119,9 @@ function buildFloatingDoc(win, map, team){
       .enemy-dot.dead .lbl{display:none;}
       .enemy-dot.dead .cd{display:flex;}
       .enemy-row.editing .enemy-dot{outline:2px dashed #FFD84D;outline-offset:1px;}
+      .fbtns{display:flex;gap:6px;}
+      .fhide.off{border-color:#3E8EF7;color:#8DBBFF;}
+      .enemy-row.hidden,.fedit.hidden{display:none;}
     </style>
   `;
   injectFaceCss(doc);
@@ -1118,10 +1136,16 @@ function buildFloatingDoc(win, map, team){
     </div>
   `).join('');
   doc.body.innerHTML = `
-    <div class="fhead"><span class="fheader">${team.name} · ${map.name}</span><button class="fedit" id="pfaceBtn" type="button" title="Escolher personagens dos inimigos">&#9998;</button></div>
+    <div class="fhead"><span class="fheader">${team.name} · ${map.name}</span><span class="fbtns"><button class="fedit fhide" id="phideBtn" type="button"></button><button class="fedit" id="pfaceBtn" type="button" title="Escolher personagens dos inimigos">&#9998;</button></span></div>
     <div class="enemy-row" id="enemyRow"></div>${rowsHtml}`;
   buildEnemyRow(doc, doc.getElementById('enemyRow'), 38, false);
   doc.getElementById('pfaceBtn').addEventListener('click', ()=> toggleFaceEdit(doc));
+  doc.getElementById('phideBtn').addEventListener('click', ()=>{
+    pipHideEnemies = !pipHideEnemies;
+    try{ localStorage.setItem('gvg.pipHideEnemies', pipHideEnemies ? '1' : '0'); }catch(e){}
+    applyPipHide(doc);
+  });
+  applyPipHide(doc);
   map.points.forEach(p=>{
     doc.getElementById(`btn-${p.id}`).addEventListener('click', ()=>markPointUsed(p.id));
   });
