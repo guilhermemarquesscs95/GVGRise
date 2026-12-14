@@ -27,6 +27,7 @@ const POINT_DEBOUNCE_MS = 5_000; // ignora duplo clique de dois jogadores no mes
 const TEAM_IDS = ["1", "2", "3", "4"]; // o jogo só permite 4 equipes
 const ENEMY_SLOTS = ["tank", "sup", "p1", "p2", "p3", "p4"];
 const ID_RE = /^[a-z0-9_]{1,24}$/;
+const TAG_NAME_MAX = 20, TAG_MAX = 40;
 const CHAR_RE = /^[a-z0-9_]{1,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_POINTS_PER_TEAM = 32;
@@ -40,7 +41,7 @@ const MAX_BATTLES = 5000;
 const MAX_PVP = 10000;
 const PVP_MODES = { "1v1": 1, "2v2": 2, "3v3": 3 };
 const STAT_TABS = ["cura", "equipes", "analise", "alianca", "personagens", "pvp", "pve"];
-const PERMS = ["cura", "equipes", "alianca", "batalhas", "pontos"]; // o que um membro pode fazer (o admin faz tudo + gerencia usuários)
+const PERMS = ["cura", "equipes", "alianca", "batalhas", "pontos", "tags"]; // o que um membro pode fazer (o admin faz tudo + gerencia usuários)
 const ALL_PERMS = [...PERMS, "usuarios"];
 const DEFAULT_PERMS = ["cura"];
 // pontos de cura de cada mapa (os ids são fixos; o nome pode ser trocado por quem tem a permissão "pontos")
@@ -808,6 +809,64 @@ export class Room extends DurableObject {
           }
         }
         data.pointNames = out;
+        await this.save();
+        this.broadcast({ t: "state", now, data });
+        return;
+      }
+
+      // tags de personagens: o admin cria/edita/apaga o catálogo; admin ou quem tem "tags" aplica nos personagens
+      case "tag_save": {
+        if (!a.admin) return deny();
+        const name = cleanText(msg.name, TAG_NAME_MAX);
+        if (!name) return;
+        const color = /^#[0-9a-fA-F]{6}$/.test(String(msg.color || "")) ? String(msg.color).toLowerCase() : "#8a94a6";
+        const ct = (data.charTags ||= { tags: [], map: {} });
+        ct.tags ||= []; ct.map ||= {};
+        const low = name.toLowerCase();
+        const id = typeof msg.id === "string" && ID_RE.test(msg.id) ? msg.id : "";
+        const cur = id ? ct.tags.find((t) => t.id === id) : null;
+        if (ct.tags.some((t) => t.name.toLowerCase() === low && t !== cur)) return ws.send(JSON.stringify({ t: "tag_error", reason: "dup" }));
+        if (cur) { cur.name = name; cur.color = color; }
+        else {
+          if (ct.tags.length >= TAG_MAX) return ws.send(JSON.stringify({ t: "tag_error", reason: "max" }));
+          ct.tags.push({ id: "t" + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4), name, color });
+        }
+        await this.save();
+        this.broadcast({ t: "state", now, data });
+        return;
+      }
+      case "tag_del": {
+        if (!a.admin) return deny();
+        const ct = data.charTags;
+        if (!ct || !Array.isArray(ct.tags)) return;
+        const id = String(msg.id || "");
+        ct.tags = ct.tags.filter((t) => t.id !== id);
+        for (const [c, list] of Object.entries(ct.map || {})) {
+          const nl = list.filter((x) => x !== id);
+          if (nl.length) ct.map[c] = nl; else delete ct.map[c];
+        }
+        await this.save();
+        this.broadcast({ t: "state", now, data });
+        return;
+      }
+      // define de uma vez as tags de um personagem (ou, com "tag" + "on", liga/desliga uma tag nele)
+      case "char_tags_set": {
+        if (!can("tags")) return deny();
+        const cid = String(msg.char || "");
+        if (!CHAR_RE.test(cid)) return;
+        const ct = (data.charTags ||= { tags: [], map: {} });
+        ct.tags ||= []; ct.map ||= {};
+        const valid = new Set(ct.tags.map((t) => t.id));
+        let list;
+        if (typeof msg.tag === "string") {
+          if (!valid.has(msg.tag)) return;
+          const s = new Set(ct.map[cid] || []);
+          if (msg.on) s.add(msg.tag); else s.delete(msg.tag);
+          list = [...s];
+        } else {
+          list = [...new Set(Array.isArray(msg.tags) ? msg.tags.filter((x) => valid.has(x)) : [])];
+        }
+        if (list.length) ct.map[cid] = list; else delete ct.map[cid];
         await this.save();
         this.broadcast({ t: "state", now, data });
         return;

@@ -79,3 +79,9 @@ No cabeçalho da janela flutuante do Controle de Cura há o botão "Ocultar inim
 
 ## Nomes dos pontos de cura (só para quem tem a permissão)
 Nova permissão "Renomear pontos de cura" (`pontos`), incluída no preset Líder. Quem a tem (e o admin) vê o botão "Nomes dos pontos de cura" no topo do Controle de Cura; o admin também tem o card na aba Usuários e Permissões. O editor lista os pontos de todos os mapas; nome em branco volta ao padrão (até 24 letras). O nome novo vale na hora para todos, nos cartões e na janela flutuante. Quem já era Líder antes precisa ter o preset Líder aplicado de novo (ou a permissão marcada) para ganhar o botão.
+
+## Tags de personagens
+- O **admin** cria, renomeia (nome + cor) e exclui as tags em Personagens → "Gerenciar tags" (até 40 tags, nome de até 20 letras, sem repetir). Assim todo mundo usa o mesmo padrão (ex.: Segurar ponto, Dominar, Matar tank).
+- Quem tem a permissão **"Marcar tags nos personagens"** (`tags`, já incluída no preset Líder) e o admin aplicam as tags: dentro do personagem (clicar na tag liga/desliga) ou pelo "Marcar vários personagens…" (escolhe a tag e clica nos personagens).
+- Todos veem as tags e filtram a galeria clicando nos chips (o personagem precisa ter todas as tags marcadas). Cada personagem mostra bolinhas coloridas das suas tags.
+- Excluir uma tag a remove de todos os personagens. Dados em `data.charTags = {tags:[{id,name,color}], map:{personagem:[idsDeTag]}}`; mensagens `tag_save`, `tag_del`, `char_tags_set`.

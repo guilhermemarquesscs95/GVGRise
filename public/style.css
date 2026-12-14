@@ -605,3 +605,18 @@ button.pt-boss{cursor:pointer;} .pt-boss i{font-style:normal;} .pt-boss b{color:
 .pn-mname{font-weight:700;margin-bottom:6px}
 .pn-row{display:grid;grid-template-columns:78px 1fr;gap:8px;align-items:center;margin:5px 0;font-size:12px;color:var(--dim,#7E93A7)}
 .pn-in{padding:6px 8px}
+
+/* tags de personagens */
+.tg-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}
+.tg-chip{display:inline-block;font:inherit;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--tg);color:var(--text);background:color-mix(in srgb,var(--tg) 16%,transparent)}
+.tg-btn{cursor:pointer;opacity:.75}.tg-btn:hover{opacity:1}
+.tg-btn.sel{background:var(--tg);color:#fff;opacity:1}
+.tg-edit{display:flex;flex-wrap:wrap;gap:6px}
+.tg-mark{font:inherit;font-size:12px;padding:4px 8px;max-width:220px}
+.tg-mode{font-size:12px;color:var(--text);background:var(--panel-2);border:1px solid var(--hairline);border-radius:8px;padding:4px 8px;display:flex;gap:8px;align-items:center}
+.ch-tile.tg-on{border-color:var(--accent,#3E8EF7);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#3E8EF7) 35%,transparent)}
+.ch-tile span.tg-dots{display:flex;overflow:visible;gap:3px;justify-content:center;min-height:6px}
+.tg-dots i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.tg-row{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.tg-row .tg-name{flex:1;min-width:0;padding:7px 9px}
+.tg-col{width:36px;height:32px;padding:0;border:1px solid var(--hairline);border-radius:6px;background:none}

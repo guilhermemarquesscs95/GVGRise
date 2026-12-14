@@ -72,6 +72,7 @@ function applyPointNames(names){
 
 function normalizeState(data){
   const base = emptyState();
+  base.charTags = (data && data.charTags && Array.isArray(data.charTags.tags)) ? {tags: data.charTags.tags, map: data.charTags.map || {}} : {tags: [], map: {}};
   base.pointNames = (data && data.pointNames && typeof data.pointNames === 'object') ? data.pointNames : {};
   applyPointNames(base.pointNames);
   if(data){
@@ -297,6 +298,9 @@ function onServerMessage(ev){
       pendingAdmin = null;
       showAdminError(msg.reason === 'bloqueado' ? 'Muitas tentativas erradas. Espere 1 minuto.' : 'Usuário ou senha de admin incorretos.');
       return;
+    case 'tag_error':
+      showBanner(msg.reason === 'dup' ? 'Já existe uma tag com esse nome.' : 'Limite de tags atingido.', true);
+      return;
     case 'denied':
       showBanner('Você não tem permissão para isso.', true);
       return;
@@ -356,6 +360,7 @@ function setAlliance(list, cargoList){
 }
 
 function onStateChanged(prevMap){
+  if(typeof onCharTagsChanged === 'function') onCharTagsChanged();
   const cur = currentMapId();
   const namesChanged = pointNamesDirty; pointNamesDirty = false;
   if(myTeam){
