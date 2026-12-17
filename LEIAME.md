@@ -85,3 +85,12 @@ Nova permissão "Renomear pontos de cura" (`pontos`), incluída no preset Líder
 - Quem tem a permissão **"Marcar tags nos personagens"** (`tags`, já incluída no preset Líder) e o admin aplicam as tags: dentro do personagem (clicar na tag liga/desliga) ou pelo "Marcar vários personagens…" (escolhe a tag e clica nos personagens).
 - Todos veem as tags e filtram a galeria clicando nos chips (o personagem precisa ter todas as tags marcadas). Cada personagem mostra bolinhas coloridas das suas tags.
 - Excluir uma tag a remove de todos os personagens. Dados em `data.charTags = {tags:[{id,name,color}], map:{personagem:[idsDeTag]}}`; mensagens `tag_save`, `tag_del`, `char_tags_set`.
+
+## App no celular e notificações (push)
+- O QG agora é um **app instalável (PWA)**: `manifest.webmanifest`, ícones e `sw.js`. Quem preferir continua usando pelo navegador normalmente.
+- Botão **🔔 Avisos** (para qualquer membro logado) mostra como instalar (Android: menu ⋮ → Instalar app; iPhone: Safari → Compartilhar → Adicionar à Tela de Início) e liga/desliga as notificações **neste aparelho**. Cada membro escolhe o que quer receber: *Minha equipe foi confirmada*, *GVG em 30 minutos* (domingo 19:30, horário de Brasília) e *Avisos da liderança*. Cada conta aceita até 5 aparelhos; trocar de conta no mesmo celular move o aparelho para a conta nova.
+- Avisos automáticos: ao confirmar uma equipe (ou trocar o mapa de uma equipe já confirmada) só os escalados (titulares e reservas) recebem; lembrete semanal do GVG para todos os inscritos.
+- Aviso manual: nova permissão **"Enviar avisos (push)"** (`avisos`, incluída no preset Líder) e o admin. Dá para mandar para toda a aliança ou só para uma equipe.
+- iPhone: o push só funciona com iOS 16.4+ e com o app instalado pela Tela de Início.
+- Técnico: `push.js` faz o Web Push direto no Worker (chaves VAPID geradas e guardadas no Durable Object na primeira vez, criptografia RFC 8291, assinatura RFC 8292). Só aceita endereços dos serviços de push dos navegadores (Google, Mozilla, Apple, Microsoft). Aparelhos que o serviço responde 404/410 são apagados sozinhos. O lembrete do GVG usa um alarm do Durable Object. Não precisa configurar nenhuma chave nem variável no Cloudflare.
+- Também corrigido: no celular a barra de abas alargava a página inteira (agora rola dentro dela).

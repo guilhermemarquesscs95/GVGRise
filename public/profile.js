@@ -14,6 +14,7 @@ function avatarHTML(nick, size){
 const myMember = () => (nickname && nickname !== 'Admin') ? roster.find(p => p.nick.toLowerCase() === nickname.toLowerCase()) : null;
 
 function updateProfileBtn(){
+  if(typeof updatePushBtn === 'function') updatePushBtn();
   const b = $('profileBtn');
   if(!b) return;
   const me = uiMode === 'app' ? myMember() : null;

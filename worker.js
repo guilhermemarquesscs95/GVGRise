@@ -17,6 +17,7 @@
 // Sem eles valem os padrões abaixo.
 
 import { DurableObject } from "cloudflare:workers";
+import { newVapid, sendPush, endpointOk } from "./push.js";
 
 const DEFAULT_PASSWORD = "Kahineterno123@";
 const DEFAULT_ADMIN_USER = "tiopatinhas";
@@ -27,6 +28,11 @@ const POINT_DEBOUNCE_MS = 5_000; // ignora duplo clique de dois jogadores no mes
 const TEAM_IDS = ["1", "2", "3", "4"]; // o jogo só permite 4 equipes
 const ENEMY_SLOTS = ["tank", "sup", "p1", "p2", "p3", "p4"];
 const ID_RE = /^[a-z0-9_]{1,24}$/;
+const MAP_NAMES = { whisk_peak: "Whisk Peak", foosha: "Foosha", shells_town: "Shells Town", orange_town: "Orange Town", cocoyasi: "Cocoyasi", loguetown: "Loguetown", drum_island: "Drum Island", alubarna: "Alubarna", water7: "Water 7", enies_lobby: "Enies Lobby", amazon_lilly: "Amazon Lilly", sabaody: "Sabaody Archipelago" };
+const PUSH_SUBJECT = "https://gvg-alerta-cura.wesink.workers.dev";
+const PUSH_KINDS = ["equipe", "gvg", "aviso"]; // tipos de aviso que cada membro liga/desliga
+const PUSH_MAX_DEVICES = 5;
+const GVG_REMIND_UTC = { day: 0, hour: 22, min: 30 }; // domingo 19:30 de Brasília (UTC-3), 30 min antes do GVG
 const TAG_NAME_MAX = 20, TAG_MAX = 40;
 const CHAR_RE = /^[a-z0-9_]{1,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,7 +47,7 @@ const MAX_BATTLES = 5000;
 const MAX_PVP = 10000;
 const PVP_MODES = { "1v1": 1, "2v2": 2, "3v3": 3 };
 const STAT_TABS = ["cura", "equipes", "analise", "alianca", "personagens", "pvp", "pve"];
-const PERMS = ["cura", "equipes", "alianca", "batalhas", "pontos", "tags"]; // o que um membro pode fazer (o admin faz tudo + gerencia usuários)
+const PERMS = ["cura", "equipes", "alianca", "batalhas", "pontos", "tags", "avisos"]; // o que um membro pode fazer (o admin faz tudo + gerencia usuários)
 const ALL_PERMS = [...PERMS, "usuarios"];
 const DEFAULT_PERMS = ["cura"];
 // pontos de cura de cada mapa (os ids são fixos; o nome pode ser trocado por quem tem a permissão "pontos")
@@ -337,6 +343,7 @@ export class Room extends DurableObject {
     this.cargos = null;
     this.plan = null;
     this.pve = null;
+    this.push = null;
     this.accounts = null; // { nick(minúsculo): { salt, hash, perms[] } }
     this.fails = new Map(); // ip -> { n, until }
     // "ping" -> "pong" sem acordar o objeto (mantém a conexão viva sem custo)
@@ -529,6 +536,60 @@ export class Room extends DurableObject {
     }
   }
 
+  /* ---------- notificações push ---------- */
+  async getPush() {
+    if (!this.push) this.push = (await this.ctx.storage.get("push")) || { subs: {}, prefs: {} };
+    return this.push;
+  }
+  pushPrefs(push, nick) { const p = push.prefs[nick] || {}; return Object.fromEntries(PUSH_KINDS.map((k) => [k, p[k] !== false])); }
+  async savePushData() { await this.ctx.storage.put("push", this.push); }
+  async getVapid() {
+    let v = await this.ctx.storage.get("vapid");
+    if (!v) { v = await newVapid(); await this.ctx.storage.put("vapid", v); }
+    return v;
+  }
+  // envia para os nicks dados (ou para todos com null), respeitando o que cada um deixou ligado
+  async pushTo(nicks, kind, message) {
+    const push = await this.getPush();
+    const vapid = await this.getVapid();
+    const want = nicks ? new Set(nicks.map((n) => String(n).toLowerCase())) : null;
+    const jobs = [];
+    let dirty = false;
+    for (const [nick, list] of Object.entries(push.subs)) {
+      if (want && !want.has(nick)) continue;
+      const pr = push.prefs[nick] || {};
+      if (kind && pr[kind] === false) continue;
+      for (const sub of list) {
+        jobs.push(sendPush(sub, message, vapid, PUSH_SUBJECT, { urgency: kind === "gvg" ? "high" : "normal" }).then((r) => {
+          if (r === "gone") { push.subs[nick] = (push.subs[nick] || []).filter((x) => x.endpoint !== sub.endpoint); dirty = true; }
+          return r;
+        }));
+      }
+    }
+    const res = await Promise.all(jobs);
+    for (const [nick, list] of Object.entries(push.subs)) if (!list.length) { delete push.subs[nick]; dirty = true; }
+    if (dirty) await this.savePushData();
+    return { sent: res.filter((r) => r === "ok").length, failed: res.filter((r) => r !== "ok").length };
+  }
+  nextGvgRemind(now) {
+    const d = new Date(now);
+    let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), GVG_REMIND_UTC.hour, GVG_REMIND_UTC.min);
+    t += ((GVG_REMIND_UTC.day - d.getUTCDay() + 7) % 7) * 86400_000;
+    if (t <= now) t += 7 * 86400_000;
+    return t;
+  }
+  async ensureAlarm() {
+    if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(this.nextGvgRemind(Date.now()));
+  }
+  async alarm() {
+    const now = Date.now();
+    const next = this.nextGvgRemind(now);
+    const target = next - 7 * 86400_000; // o horário que disparou
+    await this.ctx.storage.setAlarm(next);
+    if (now - target > 20 * 60_000) return; // atrasou demais: o GVG já começou
+    await this.pushTo(null, "gvg", { title: "GVG em 30 minutos", body: "O GVG começa às 20:00. Entre no QG e confira sua equipe e o mapa.", tag: "gvg", url: "/" });
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/roster") {
@@ -656,6 +717,7 @@ export class Room extends DurableObject {
       const cargos = await this.getCargos();
       const plan = await this.getPlan();
       const mine = accounts[nick.toLowerCase()];
+      this.ctx.waitUntil(this.ensureAlarm());
       send({ t: "login_ok", you: a.id, nick, admin: isAdmin, perms, profileSet: !!(mine && mine.profileSet) });
       send({ t: "state", now: Date.now(), data, presence: this.presence(), online: this.online(), you: a.id, roster, cargos, plan, avatars: await this.avatarMap() });
       if (isAdmin) await this.sendUsers(ws);
@@ -872,6 +934,84 @@ export class Room extends DurableObject {
         return;
       }
 
+      // ---------- notificações push ----------
+      case "push_key_get": {
+        const v = await this.getVapid();
+        ws.send(JSON.stringify({ t: "push_key", key: v.pub }));
+        return;
+      }
+      case "push_sub": {
+        const nick = String(a.nick || "").toLowerCase();
+        if (!nick || a.admin && !(await this.getRoster()).some((p) => p.nick.toLowerCase() === nick)) return;
+        const s0 = msg.sub || {};
+        const sub = { endpoint: String(s0.endpoint || ""), p256dh: String(s0.p256dh || ""), auth: String(s0.auth || ""), at: now };
+        if (!endpointOk(sub.endpoint, this.env.PUSH_ALLOW_LOCAL === "1") || sub.p256dh.length < 80 || sub.p256dh.length > 100 || sub.auth.length < 20 || sub.auth.length > 30) {
+          return ws.send(JSON.stringify({ t: "push_error", reason: "invalid" }));
+        }
+        const push = await this.getPush();
+        for (const k of Object.keys(push.subs)) push.subs[k] = push.subs[k].filter((x) => x.endpoint !== sub.endpoint); // um aparelho = uma conta
+        const list = (push.subs[nick] ||= []);
+        list.push(sub);
+        while (list.length > PUSH_MAX_DEVICES) list.shift();
+        for (const k of Object.keys(push.subs)) if (!push.subs[k].length) delete push.subs[k];
+        await this.savePushData();
+        await this.ensureAlarm();
+        ws.send(JSON.stringify({ t: "push_state", on: true, prefs: this.pushPrefs(push, nick), devices: list.length }));
+        return;
+      }
+      case "push_unsub": {
+        const nick = String(a.nick || "").toLowerCase();
+        const push = await this.getPush();
+        const ep = String(msg.endpoint || "");
+        if (nick && push.subs[nick]) {
+          push.subs[nick] = push.subs[nick].filter((x) => x.endpoint !== ep);
+          if (!push.subs[nick].length) delete push.subs[nick];
+          await this.savePushData();
+        }
+        ws.send(JSON.stringify({ t: "push_state", on: false, prefs: this.pushPrefs(push, nick), devices: (push.subs[nick] || []).length }));
+        return;
+      }
+      case "push_state_get": {
+        const nick = String(a.nick || "").toLowerCase();
+        const push = await this.getPush();
+        ws.send(JSON.stringify({ t: "push_state", on: null, prefs: this.pushPrefs(push, nick), devices: (push.subs[nick] || []).length }));
+        return;
+      }
+      case "push_prefs_set": {
+        const nick = String(a.nick || "").toLowerCase();
+        if (!nick) return;
+        const push = await this.getPush();
+        const pr = {};
+        for (const k of PUSH_KINDS) pr[k] = !(msg.prefs && msg.prefs[k] === false);
+        push.prefs[nick] = pr;
+        await this.savePushData();
+        ws.send(JSON.stringify({ t: "push_state", on: null, prefs: pr, devices: (push.subs[nick] || []).length }));
+        return;
+      }
+      case "push_test": {
+        const nick = String(a.nick || "").toLowerCase();
+        if (!nick) return;
+        const r = await this.pushTo([nick], null, { title: "Teste do QG We Sink", body: "Se você leu isto, as notificações estão funcionando.", tag: "teste", url: "/" });
+        ws.send(JSON.stringify({ t: "push_test_done", ...r }));
+        return;
+      }
+      // aviso manual da liderança: para todos ou para uma equipe da escala
+      case "push_send": {
+        if (!can("avisos")) return deny();
+        const text = cleanText(msg.text, 180);
+        if (!text) return;
+        const title = cleanText(msg.title, 40) || "Aviso da liderança";
+        let nicks = null, label = "todos";
+        if (TEAM_IDS.includes(String(msg.to))) {
+          const t = (await this.getPlan()).teams[String(msg.to)];
+          nicks = t ? [...t.slots, ...t.reserves].filter(Boolean) : [];
+          label = "Equipe " + msg.to;
+        }
+        const r = await this.pushTo(nicks, "aviso", { title, body: text, tag: "aviso", url: "/" });
+        ws.send(JSON.stringify({ t: "push_sent", to: label, ...r }));
+        return;
+      }
+
       case "cap_start": {
         if (!TEAM_IDS.includes(team)) return;
         (data.cap ||= {})[team] = { startedAt: now, by: a.nick, log: [] };
@@ -1012,6 +1152,11 @@ export class Room extends DurableObject {
           this.broadcast({ t: "state", now: Date.now(), data });
         }
         this.broadcast({ t: "plan", plan });
+        if (mine.confirmed && (!wasOn || prevMap !== mine.map)) {
+          const who = [...mine.slots, ...mine.reserves].filter(Boolean);
+          const mapName = MAP_NAMES[mine.map] || "";
+          if (who.length) this.ctx.waitUntil(this.pushTo(who, "equipe", { title: `Equipe ${team} confirmada`, body: `Você está na Equipe ${team}${mapName ? ` — mapa ${mapName}` : ""}. Abra o QG para ver sua equipe.`, tag: "equipe" + team, url: "/" }).catch(() => {}));
+        }
         return;
       }
 

@@ -5,9 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>QG We Sink</title>
 <link rel="icon" href="logo.webp?v=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0A0E13">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="QG We Sink">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div class="wrap">
@@ -30,6 +37,7 @@
           <span id="soundIcon">&#128266;</span><span id="soundLabel">Som ligado</span>
         </button>
         <button class="sound-btn hidden" id="profileBtn" type="button"></button>
+        <button class="sound-btn hidden" id="pushBtn" type="button"><span>&#128276;</span><span>Avisos</span></button>
         <button class="sound-btn" id="adminBtn" type="button">&#128273; Admin</button>
       </span>
     </div>
@@ -138,17 +146,18 @@
 
 <script src="chars.js?v=1"></script>
 <script src="faces.js?v=2"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 <script src="analysis.js?v=11"></script>
 <script src="alliance.js?v=7"></script>
 <script src="teams.js?v=9"></script>
-<script src="users.js?v=5"></script>
-<script src="profile.js?v=3"></script>
+<script src="users.js?v=6"></script>
+<script src="profile.js?v=4"></script>
 <script src="characters.js?v=4"></script>
 <script src="pve-data.js?v=1"></script>
 <script src="pve.js?v=4"></script>
 <script src="pvp.js?v=9"></script>
 <script src="capture.js?v=1"></script>
+<script src="push-client.js?v=2"></script>
 <script>init();</script>
 </body>
 </html>

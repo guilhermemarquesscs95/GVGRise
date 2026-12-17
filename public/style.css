@@ -620,3 +620,20 @@ button.pt-boss{cursor:pointer;} .pt-boss i{font-style:normal;} .pt-boss b{color:
 .tg-row{display:flex;gap:6px;align-items:center;margin-bottom:8px}
 .tg-row .tg-name{flex:1;min-width:0;padding:7px 9px}
 .tg-col{width:36px;height:32px;padding:0;border:1px solid var(--hairline);border-radius:6px;background:none}
+
+/* app e notificações */
+.push-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.push-on{font-weight:600;color:var(--ready,#35C48C)}
+.push-prefs{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.push-pref{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.push-pref input{margin-top:3px}
+.push-pref small{display:block;color:var(--dim);font-size:11px}
+.push-msg{margin:10px 0 0;font-size:12px;color:var(--text)}
+.push-send{display:flex;flex-direction:column;gap:8px}
+.push-send select{font:inherit;padding:9px 10px;background:var(--panel-2);color:var(--text);border:1px solid var(--hairline);border-radius:8px}
+
+/* celular: a barra de abas rola dentro dela mesma (não alarga a página) e nada vaza para o lado */
+.tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{flex:0 0 auto;white-space:nowrap;}
+html,body{overflow-x:hidden;}

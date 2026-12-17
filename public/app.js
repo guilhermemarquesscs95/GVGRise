@@ -298,6 +298,9 @@ function onServerMessage(ev){
       pendingAdmin = null;
       showAdminError(msg.reason === 'bloqueado' ? 'Muitas tentativas erradas. Espere 1 minuto.' : 'Usuário ou senha de admin incorretos.');
       return;
+    case 'push_key': case 'push_state': case 'push_error': case 'push_test_done': case 'push_sent':
+      if(typeof onPushMsg === 'function') onPushMsg(msg);
+      return;
     case 'tag_error':
       showBanner(msg.reason === 'dup' ? 'Já existe uma tag com esse nome.' : 'Limite de tags atingido.', true);
       return;

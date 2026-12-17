@@ -6,10 +6,11 @@ const PERM_DEFS = [
   {id: 'alianca',  label: 'Gerenciar Aliança',        hint: 'adicionar e remover membros, mudar funções e cargos'},
   {id: 'batalhas', label: 'Lançar batalhas',          hint: 'criar, editar e excluir batalhas na Análise'},
   {id: 'pontos',   label: 'Renomear pontos de cura',  hint: 'trocar o nome dos pontos de cura de cada mapa (Norte, Sul, Bar...)'},
-  {id: 'tags',     label: 'Marcar tags nos personagens', hint: 'aplicar e tirar as tags (criadas pelo admin) dos personagens'}
+  {id: 'tags',     label: 'Marcar tags nos personagens', hint: 'aplicar e tirar as tags (criadas pelo admin) dos personagens'},
+  {id: 'avisos',   label: 'Enviar avisos (push)',     hint: 'mandar notificação para a aliança toda ou para uma equipe'}
 ];
 const PERM_PRESETS = [
-  {id: 'lider',    label: 'Líder',    perms: ['cura', 'equipes', 'alianca', 'batalhas', 'pontos', 'tags']},
+  {id: 'lider',    label: 'Líder',    perms: ['cura', 'equipes', 'alianca', 'batalhas', 'pontos', 'tags', 'avisos']},
   {id: 'oficial',  label: 'Oficial',  perms: ['cura', 'equipes', 'batalhas']},
   {id: 'oldsinker', label: 'Oldsinker', perms: ['cura']}
 ];
