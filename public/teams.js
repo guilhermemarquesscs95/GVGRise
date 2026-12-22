@@ -180,6 +180,7 @@ function renderTeams(){
   tabEquipes.innerHTML = `${youBox}
     <p class="small-dim tm-legend">Vagas: <b>1</b> Tank · <b>2</b> Support · <b>3</b> DPS Ranged · <b>4 a 6</b> DPS Melee ou Bruiser · mais 2 reservas.
       ${can('equipes') ? 'Clique numa vaga para escolher o membro da aliança, arraste para trocar de lugar e clique na coroa para marcar o capitão. A equipe só aparece como confirmada (e só vale para o mapa e a escala de cada pessoa) depois de "Confirmar equipe"; qualquer edição volta ela para "Em montagem".' : 'Só equipes confirmadas pela liderança aparecem na sua escala.'}</p>
+    ${typeof teamToolsHTML === 'function' ? teamToolsHTML() : ''}
     <div class="tm-grid">${TEAMS.map(teamCardHTML).join('')}</div>`;
 }
 

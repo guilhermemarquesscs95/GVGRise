@@ -94,3 +94,15 @@ Nova permissão "Renomear pontos de cura" (`pontos`), incluída no preset Líder
 - iPhone: o push só funciona com iOS 16.4+ e com o app instalado pela Tela de Início.
 - Técnico: `push.js` faz o Web Push direto no Worker (chaves VAPID geradas e guardadas no Durable Object na primeira vez, criptografia RFC 8291, assinatura RFC 8292). Só aceita endereços dos serviços de push dos navegadores (Google, Mozilla, Apple, Microsoft). Aparelhos que o serviço responde 404/410 são apagados sozinhos. O lembrete do GVG usa um alarm do Durable Object. Não precisa configurar nenhuma chave nem variável no Cloudflare.
 - Também corrigido: no celular a barra de abas alargava a página inteira (agora rola dentro dela).
+
+## Sugestão inteligente de equipes
+- Na aba **Equipes** (para quem tem a permissão de Equipes e o admin) há dois botões: **✨ Sugerir equipes** e **🤝 Duplas e regras**.
+- **Duplas e regras** (guardadas em `data.pairRules`, mensagem `pair_rules_set`): *só joga com* (a pessoa só entra se o parceiro estiver na mesma equipe; o parceiro pode jogar sem ela, e a regra aceita cadeias), *prefere jogar com* e *não deve ficar com*.
+- **Sugerir equipes** monta as 4 equipes (1 Tank, 1 Support, 1 Ranged, 3 Melee/Bruiser + 2 reservas) com o motivo de cada escolha, mostra quem ficou de fora e avisa se falta função ou se há poucos relatórios. Cada equipe tem um botão **Aplicar** (ou "Aplicar todas"); aplicar substitui a escala da equipe, tira a confirmação e mantém mapa e capitão (se continuar na equipe). Depois dá para ajustar à mão.
+- Como decide (tudo no navegador, em `suggest-engine.js`, sem aleatoriedade: os mesmos dados dão sempre a mesma sugestão):
+  - **Resultados** de cada jogador nos relatórios de GVG com nick (só lutas da We Sink), com **peso maior nas lutas recentes** (meia-vida de 60 dias) e puxados para a média quando há poucas lutas.
+  - **Mapa**: usa o mapa definido de cada equipe; o desempenho do jogador naquele mapa pesa mais que o geral. Mostra também os melhores mapas do grupo montado.
+  - **Duplas**: como o par se saiu junto comparado ao esperado de cada um, mais as regras da liderança.
+  - **Função**: respeita as vagas; a posição primária ganha um pequeno bônus. Membros só "Reserva" só entram nas vagas de reserva.
+  - **Equilibrar a força das equipes** (ligado por padrão, dá para desligar): evita empilhar todos os bons numa equipe só, sem separar duplas que rendem juntas.
+- Quanto mais relatórios com nicks (importar equipe + captura), mais ela acerta. Com poucos dados ela se apoia nas funções e nas regras.

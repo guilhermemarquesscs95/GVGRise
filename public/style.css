@@ -637,3 +637,23 @@ button.pt-boss{cursor:pointer;} .pt-boss i{font-style:normal;} .pt-boss b{color:
 .tabs::-webkit-scrollbar{display:none;}
 .tab{flex:0 0 auto;white-space:nowrap;}
 html,body{overflow-x:hidden;}
+
+/* sugestão de equipes */
+.sg-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+.sg-rule{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:14px}
+.sg-form{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.sg-form select{font:inherit;padding:8px 10px;background:var(--panel-2);color:var(--text);border:1px solid var(--hairline);border-radius:8px;max-width:100%}
+.sg-opts{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin-bottom:8px}
+.sg-opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.sg-warn{font-size:12px;background:color-mix(in srgb,#E8B339 14%,transparent);border:1px solid color-mix(in srgb,#E8B339 40%,transparent);border-radius:8px;padding:6px 10px;margin-bottom:6px}
+.sg-team{border:1px solid var(--hairline);border-left:4px solid var(--tc);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:var(--panel-2)}
+.sg-thead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:6px}
+.sg-thead .small-dim{flex:1}
+.sg-row{display:grid;grid-template-columns:120px 110px 1fr;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--hairline);font-size:13px}
+.sg-row.miss{opacity:.6}
+.sg-role{color:var(--dim);font-size:12px}
+.sg-nick{font-weight:700}
+.sg-why{color:var(--dim);font-size:12px}
+.sg-best{font-size:12px;margin-top:8px;color:var(--dim)}
+.sg-left{font-size:13px;margin-top:4px}
+@media(max-width:560px){.sg-row{grid-template-columns:1fr auto;}.sg-why{grid-column:1/-1}}

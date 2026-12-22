@@ -73,6 +73,7 @@ function applyPointNames(names){
 function normalizeState(data){
   const base = emptyState();
   base.charTags = (data && data.charTags && Array.isArray(data.charTags.tags)) ? {tags: data.charTags.tags, map: data.charTags.map || {}} : {tags: [], map: {}};
+  base.pairRules = (data && Array.isArray(data.pairRules)) ? data.pairRules : [];
   base.pointNames = (data && data.pointNames && typeof data.pointNames === 'object') ? data.pointNames : {};
   applyPointNames(base.pointNames);
   if(data){
@@ -364,6 +365,7 @@ function setAlliance(list, cargoList){
 
 function onStateChanged(prevMap){
   if(typeof onCharTagsChanged === 'function') onCharTagsChanged();
+  if(typeof onPairRulesChanged === 'function') onPairRulesChanged();
   const cur = currentMapId();
   const namesChanged = pointNamesDirty; pointNamesDirty = false;
   if(myTeam){

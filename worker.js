@@ -33,6 +33,7 @@ const PUSH_SUBJECT = "https://gvg-alerta-cura.wesink.workers.dev";
 const PUSH_KINDS = ["equipe", "gvg", "aviso"]; // tipos de aviso que cada membro liga/desliga
 const PUSH_MAX_DEVICES = 5;
 const GVG_REMIND_UTC = { day: 0, hour: 22, min: 30 }; // domingo 19:30 de Brasília (UTC-3), 30 min antes do GVG
+const PAIR_KINDS = ["only", "prefer", "avoid"], PAIR_MAX = 60;
 const TAG_NAME_MAX = 20, TAG_MAX = 40;
 const CHAR_RE = /^[a-z0-9_]{1,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -929,6 +930,26 @@ export class Room extends DurableObject {
           list = [...new Set(Array.isArray(msg.tags) ? msg.tags.filter((x) => valid.has(x)) : [])];
         }
         if (list.length) ct.map[cid] = list; else delete ct.map[cid];
+        await this.save();
+        this.broadcast({ t: "state", now, data });
+        return;
+      }
+
+      // regras de duplas para a sugestão de equipes: only = "só joga com", prefer = "prefere", avoid = "não fica com"
+      case "pair_rules_set": {
+        if (!can("equipes")) return deny();
+        const roster = await this.getRoster();
+        const canon = (n) => (roster.find((p) => p.nick.toLowerCase() === String(n || "").toLowerCase()) || {}).nick;
+        const out = [], seen = new Set();
+        for (const r of (Array.isArray(msg.rules) ? msg.rules : []).slice(0, PAIR_MAX * 2)) {
+          const x = canon(r && r.a), y = canon(r && r.b), k = String((r && r.k) || "");
+          if (!x || !y || x === y || !PAIR_KINDS.includes(k)) continue;
+          const key = k === "only" ? `${k}|${x}|${y}` : `${k}|${[x, y].sort().join("|")}`;
+          if (seen.has(key)) continue;
+          seen.add(key); out.push({ a: x, b: y, k });
+          if (out.length >= PAIR_MAX) break;
+        }
+        data.pairRules = out;
         await this.save();
         this.broadcast({ t: "state", now, data });
         return;
