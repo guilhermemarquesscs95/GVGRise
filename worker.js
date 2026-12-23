@@ -231,18 +231,21 @@ function sanitizeBattle(b) {
   for (const s of (Array.isArray(b.our) ? b.our : []).slice(0, 8)) {
     const c = String((s && s.c) ?? "");
     const p = third ? "" : cleanNick(s && s.p);
+    const n = third ? cleanNick(s && s.n) : ""; // aliança A (outras alianças): nick de quem jogou, fora das estatísticas da We Sink
     if (!p && !c) continue;
     if (c && !CHAR_RE.test(c)) return null;
-    our.push({ p, c });
+    our.push(third ? { p, c, ...(n ? { n } : {}) } : { p, c });
   }
   const enemy = [];
   const enemyP = []; // nick (opcional) de cada adversário, alinhado com "enemy"
+  const enemyN = []; // outras alianças: nick (opcional) de cada jogador da aliança B, alinhado com "enemy"
   const rawP = Array.isArray(b.enemyP) ? b.enemyP : [];
   for (const [i, c] of (Array.isArray(b.enemy) ? b.enemy : []).slice(0, 8).entries()) {
     const s = String(c ?? "");
     if (!CHAR_RE.test(s)) return null;
     enemy.push(s);
     enemyP.push(third ? "" : cleanNick(rawP[i]));
+    enemyN.push(third ? cleanNick((Array.isArray(b.enemyN) ? b.enemyN : [])[i]) : "");
   }
   return {
     ...(third ? { kind: "third", alliance2 } : {}),
@@ -254,6 +257,7 @@ function sanitizeBattle(b) {
     our,
     enemy,
     ...(enemyP.some(Boolean) ? { enemyP } : {}),
+    ...(enemyN.some(Boolean) ? { enemyN } : {}),
     ...(cleanTrocas(b.trocas).length && !third ? { trocas: cleanTrocas(b.trocas) } : {}),
     note: cleanText(b.note, 200),
   };

@@ -363,6 +363,8 @@ function historyCard(list){
         </div>
         <div>${our.length ? facesInline(our, 30) : '<span class="small-dim">' + (isWe(b) ? 'nossa comp. não informada' : 'comp. não informada') + '</span>'}<span class="vs">VS</span>${enemy.length ? facesInline(enemy, 30) : '<span class="small-dim">' + (isWe(b) ? 'rivais não informados' : 'comp. não informada') + '</span>'}</div>
         ${(b.our || []).some(s => s.p) ? `<div class="hist-note">${(b.our || []).filter(s => s.p).map(s => esc(s.p)).join(', ')}</div>` : ''}
+        ${!isWe(b) && (b.our || []).some(s => s.n) ? `<div class="hist-note">${esc(b.alliance)}: ${(b.our || []).filter(s => s.n).map(s => esc(s.n)).join(', ')}</div>` : ''}
+        ${!isWe(b) && (b.enemyN || []).some(Boolean) ? `<div class="hist-note">${esc(b.alliance2)}: ${b.enemyN.filter(Boolean).map(esc).join(', ')}</div>` : ''}
         ${(b.enemyP || []).some(Boolean) ? `<div class="hist-note">Rivais: ${b.enemyP.filter(Boolean).map(esc).join(', ')}</div>` : ''}
         ${(b.trocas || []).length ? `<div class="hist-note">Trocas na luta: ${b.trocas.map(t => `${capClock(t.at * 1000)} ${t.s === 'our' ? esc(t.p || 'nosso') : 'rival'} ${esc(charName(t.from))} → ${esc(charName(t.to))}`).join(' · ')}</div>` : ''}
         ${b.note ? `<div class="hist-note">“${esc(b.note)}”</div>` : ''}
@@ -477,8 +479,8 @@ function downloadCSV(){
     b.date, mapName(b.map), isWe(b) ? 'We Sink x alianca' : 'Outras aliancas', b.alliance, b.alliance2 || '',
     isWe(b) ? (b.result === 'w' ? WE_NAME : b.alliance) : (b.result === 'w' ? b.alliance : b.alliance2),
     b.team ? 'Equipe ' + b.team : '', b.result === 'w' ? 'Vitoria' : 'Derrota',
-    (b.our || []).map(s => (s.p ? s.p + ': ' : '') + (s.c ? charName(s.c) : '?')).join(' | '),
-    (b.enemy || []).map((c, i) => ((b.enemyP || [])[i] ? b.enemyP[i] + ': ' : '') + charName(c)).join(' | '), b.note || ''
+    (b.our || []).map(s => ((s.p || s.n) ? (s.p || s.n) + ': ' : '') + (s.c ? charName(s.c) : '?')).join(' | '),
+    (b.enemy || []).map((c, i) => { const n = ((isWe(b) ? b.enemyP : b.enemyN) || [])[i]; return (n ? n + ': ' : '') + charName(c); }).join(' | '), b.note || ''
   ].map(q).join(';'));
   download('gvg-batalhas.csv', '﻿' + head.join(';') + '\r\n' + rows.join('\r\n'), 'text/csv;charset=utf-8');
 }
@@ -500,8 +502,9 @@ function blankForm(){
 function formFrom(b){
   const f = blankForm();
   f.id = b.id; f.kind = b.kind === 'third' ? 'third' : 'we'; f.alliance2 = b.alliance2 || ''; f.date = b.date; f.map = b.map; f.alliance = b.alliance; f.team = b.team || ''; f.result = b.result; f.note = b.note || '';
-  (b.our || []).slice(0, 6).forEach((s, i) => { f.our[i] = {p: s.p || '', c: s.c || ''}; });
-  (b.enemy || []).slice(0, 6).forEach((c, i) => { f.enemy[i] = c; f.enemyP[i] = (b.enemyP || [])[i] || ''; });
+  const third = b.kind === 'third';
+  (b.our || []).slice(0, 6).forEach((s, i) => { f.our[i] = {p: (third ? s.n : s.p) || '', c: s.c || ''}; });
+  (b.enemy || []).slice(0, 6).forEach((c, i) => { f.enemy[i] = c; f.enemyP[i] = ((third ? b.enemyN : b.enemyP) || [])[i] || ''; });
   return f;
 }
 
@@ -550,9 +553,16 @@ function renderBattleForm(){
       <button type="button" class="res-btn l" id="rbB" data-r="l" data-on="${form.result === 'l'}">${esc(nameB())} venceu</button>
     </div>
     <div class="sec-head"><span>Composição da aliança A</span><span class="filters"><button type="button" class="mini-btn" id="fSeqOur">&#9654; Preencher seguidos</button></span></div>
-    ${faceCells('our', i => form.our[i].c)}
+    <datalist id="dlOthers">${knownNicks(b => [...(b.our || []).map(s => s.n), ...(b.enemyN || [])]).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="slot-rows">${SLOT_TAGS.map((t, i) => `
+      <div class="slot-row"><span class="tag">${t}</span>
+        <input class="nick-input" id="fp-${i}" type="text" list="dlOthers" maxlength="20" placeholder="jogador (opcional)" value="${esc(form.our[i].p)}">
+        ${faceBtnHTML('our', i, form.our[i].c)}</div>`).join('')}</div>
     <div class="sec-head"><span>Composição da aliança B</span><span class="filters"><button type="button" class="mini-btn" id="fSeqEn">&#9654; Preencher seguidos</button></span></div>
-    ${faceCells('en', i => form.enemy[i])}
+    <div class="slot-rows">${SLOT_TAGS.map((t, i) => `
+      <div class="slot-row"><span class="tag">${t}</span>
+        <input class="nick-input" id="fe-${i}" type="text" list="dlOthers" maxlength="20" placeholder="jogador (opcional)" value="${esc(form.enemyP[i])}">
+        ${faceBtnHTML('en', i, form.enemy[i])}</div>`).join('')}</div>
     ` : `
     <label class="f" for="fAlliance">Aliança adversária</label>
     <input class="nick-input" id="fAlliance" type="text" list="dlAlliances" maxlength="30" value="${esc(form.alliance)}" placeholder="nome da aliança">
@@ -695,13 +705,17 @@ function saveForm(next){
   }
   if(!f.result) return formErr(third ? 'Marque quem venceu.' : 'Marque Vitória ou Derrota.');
   if(!third){ const i = f.enemy.findIndex((c, k) => !c && f.enemyP[k].trim()); if(i >= 0) return formErr(`Escolha o personagem do rival "${f.enemyP[i].trim()}" (slot ${SLOT_TAGS[i]}).`); }
+  else {
+    const a = f.our.findIndex(s => !s.c && s.p.trim()); if(a >= 0) return formErr(`Escolha o personagem de "${f.our[a].p.trim()}" (aliança A, slot ${SLOT_TAGS[a]}).`);
+    const b2 = f.enemy.findIndex((c, k) => !c && f.enemyP[k].trim()); if(b2 >= 0) return formErr(`Escolha o personagem de "${f.enemyP[b2].trim()}" (aliança B, slot ${SLOT_TAGS[b2]}).`);
+  }
   const battle = {
     id: f.id || undefined, date: f.date, map: f.map, alliance: f.alliance.trim(), team: third ? '' : f.team, result: f.result,
-    our: third ? f.our.filter(s => s.c).map(s => ({p: '', c: s.c})) : f.our.filter(s => s.p.trim() || s.c).map(s => ({p: s.p.trim(), c: s.c})),
+    our: third ? f.our.filter(s => s.c).map(s => ({p: '', c: s.c, n: s.p.trim()})) : f.our.filter(s => s.p.trim() || s.c).map(s => ({p: s.p.trim(), c: s.c})),
     enemy: f.enemy.filter(Boolean), note: f.note.trim()
   };
   if(!third){ const idx = f.enemy.map((c, i) => c ? i : -1).filter(i => i >= 0); battle.enemyP = idx.map(i => f.enemyP[i].trim()); }
-  if(third){ battle.kind = 'third'; battle.alliance2 = f.alliance2.trim(); }
+  if(third){ battle.kind = 'third'; battle.alliance2 = f.alliance2.trim(); const idx = f.enemy.map((c, i) => c ? i : -1).filter(i => i >= 0); battle.enemyN = idx.map(i => f.enemyP[i].trim()); }
   formSavingNext = next;
   if(!send({t: 'battle_save', battle})) return;
   $('fSave').disabled = true;

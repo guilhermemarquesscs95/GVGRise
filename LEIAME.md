@@ -106,3 +106,7 @@ Nova permissão "Renomear pontos de cura" (`pontos`), incluída no preset Líder
   - **Função**: respeita as vagas; a posição primária ganha um pequeno bônus. Membros só "Reserva" só entram nas vagas de reserva.
   - **Equilibrar a força das equipes** (ligado por padrão, dá para desligar): evita empilhar todos os bons numa equipe só, sem separar duplas que rendem juntas.
 - Quanto mais relatórios com nicks (importar equipe + captura), mais ela acerta. Com poucos dados ela se apoia nas funções e nas regras.
+
+## Nomes dos jogadores em "Outras alianças"
+- Ao lançar uma batalha de **Outras alianças**, cada lado (aliança A e B) agora tem um campo de **nome do jogador** ao lado do personagem (opcional). Se digitar o nome, precisa escolher o personagem.
+- Os nomes ficam em campos próprios (`our[].n` para a aliança A e `enemyN` para a B) e **não entram** nas estatísticas dos membros da We Sink nem nas listas de rivais. Aparecem no histórico ("Aliança X: nomes") e no CSV exportado, e viram sugestão de preenchimento nos próximos lançamentos.
