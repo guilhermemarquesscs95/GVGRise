@@ -42,11 +42,15 @@ function openCapFinish(){
   if(!battlesLoaded) send({t: 'get_battles'}, true);
   const allies = uniq(battles.flatMap(allianceNames)).sort(), n = (cap.log || []).length;
   let result = '';
+  const ph = suggestPhase(new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10), (state.maps || {})[myTeam] || '');
+  let phase = ph.phase, stage = ph.stage;
   openModal(`<h3>Finalizar captura</h3>
     <p class="sub">${capClock(serverNow() - cap.startedAt)} de luta · ${n} troca${n === 1 ? '' : 's'} de personagem registrada${n === 1 ? '' : 's'}. Vai para a Análise com o mapa, a equipe, os jogadores e os personagens do início da luta.</p>
     <label class="f" for="cfAl">Contra quem lutamos?</label>
     <input class="nick-input" id="cfAl" type="text" list="dlCf" maxlength="30" placeholder="nome da aliança" autocomplete="off">
     <datalist id="dlCf">${allies.map(a => `<option value="${esc(a)}">`).join('')}</datalist>
+    <label class="f">Fase do torneio <span class="small-dim">(opcional)</span></label>
+    <div class="ph-ctl" id="phBox">${phaseBoxHTML(phase, stage)}</div>
     <label class="f">Resultado</label>
     <div class="res-btns"><button type="button" class="res-btn w" data-r="w" data-on="false">Vitória</button><button type="button" class="res-btn l" data-r="l" data-on="false">Derrota</button></div>
     <label class="f" for="cfNote">Observação (opcional)</label>
@@ -58,12 +62,18 @@ function openCapFinish(){
     result = b.dataset.r;
     document.querySelectorAll('#modalBox .res-btn').forEach(x => x.dataset.on = String(x.dataset.r === result));
   }));
+  $('phBox').addEventListener('click', (e) => {
+    const sg = e.target.closest('[data-stage]');
+    if(sg){ stage = stage === sg.dataset.stage ? '' : sg.dataset.stage; $('phBox').innerHTML = phaseBoxHTML(phase, stage); }
+    else if(e.target.closest('#fPhaseNext')){ phase = Math.min(8, (phase || 0) + 1); stage = ''; $('phBox').innerHTML = phaseBoxHTML(phase, stage); }
+  });
+  $('phBox').addEventListener('change', (e) => { if(e.target.id === 'fPhase') phase = Number(e.target.value) || 0; });
   $('cfBack').addEventListener('click', closeModal);
   $('cfSave').addEventListener('click', () => {
     const al = $('cfAl').value.trim();
     if(!al) return err('Informe contra quem lutamos.');
     if(!result) return err('Marque Vitória ou Derrota.');
-    if(!send({t: 'cap_finish', team: myTeam, alliance: al, result, note: $('cfNote').value.trim()})) return;
+    if(!send({t: 'cap_finish', team: myTeam, alliance: al, result, note: $('cfNote').value.trim(), phase, stage})) return;
     $('cfSave').disabled = true;
   });
 }

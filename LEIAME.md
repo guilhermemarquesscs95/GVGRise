@@ -110,3 +110,9 @@ Nova permissão "Renomear pontos de cura" (`pontos`), incluída no preset Líder
 ## Nomes dos jogadores em "Outras alianças"
 - Ao lançar uma batalha de **Outras alianças**, cada lado (aliança A e B) agora tem um campo de **nome do jogador** ao lado do personagem (opcional). Se digitar o nome, precisa escolher o personagem.
 - Os nomes ficam em campos próprios (`our[].n` para a aliança A e `enemyN` para a B) e **não entram** nas estatísticas dos membros da We Sink nem nas listas de rivais. Aparecem no histórico ("Aliança X: nomes") e no CSV exportado, e viram sugestão de preenchimento nos próximos lançamentos.
+
+## Fase do torneio (fase 1, 2… quartas, semi, final)
+- Cada batalha pode ter **Fase** (1 a 8) e uma **etapa decisiva** (Oitavas, Quartas, Semi, Final), no formulário de lançamento e no popup de "Finalizar captura".
+- É semi-automático: ao escolher o **mapa e a data**, o formulário já vem com a fase mais avançada lançada naquele mesmo dia e mapa (cada mapa tem a sua chave do torneio). O botão **Próxima fase ▶** avança e limpa a etapa; para marcar a final (ou semi etc.) é um toque. Se você mexer na fase, ela não é mais sobrescrita ao trocar o mapa. O sistema não adivinha qual é a final, porque isso depende do tamanho do torneio.
+- Na Análise: filtro **Todas as fases / Decisivas / Fase N / Oitavas / Quartas / Semi / Final**, quadro **Por fase do torneio** (V-D e % da We Sink) e a fase aparece no histórico.
+- Na sugestão de equipes, lutas decisivas pesam mais (quartas 1,25×, semi 1,5×, final 2×).

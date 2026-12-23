@@ -14,6 +14,7 @@
   const N_RES = 2, HALF_LIFE_DAYS = 60, K_PLAYER = 4, K_MAP = 3, K_PAIR = 4;
   const PRIMARY_BONUS = 4, PREFER_BONUS = 10, AVOID_PENALTY = 25, SYN_WEIGHT = 0.5, BALANCE_LAMBDA = 0.01, EMPTY_PENALTY = 40;
 
+  const STAGE_WEIGHT = { quartas: 1.25, semi: 1.5, final: 2 }; // lutas decisivas contam mais
   function battleTime(b) {
     const t = Date.parse(String(b.date || '') + 'T20:00:00-03:00');
     return Number.isFinite(t) ? t : (b.ts || 0);
@@ -28,7 +29,7 @@
       const nicks = [...new Set((b.our || []).map((s) => String(s.p || '').toLowerCase()).filter(Boolean))];
       if (!nicks.length) continue;
       used++;
-      const age = Math.max(0, (now - battleTime(b)) / 864e5), w = Math.pow(0.5, age / HALF_LIFE_DAYS), win = b.result === 'w' ? 1 : 0;
+      const age = Math.max(0, (now - battleTime(b)) / 864e5), w = Math.pow(0.5, age / HALF_LIFE_DAYS) * (STAGE_WEIGHT[b.stage] || 1), win = b.result === 'w' ? 1 : 0;
       gW += w * win; gN += w;
       for (const n of nicks) {
         const p = get(n); p.W += w * win; p.N += w; p.n++; p.wins += win;

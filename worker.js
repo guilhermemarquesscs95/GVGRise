@@ -33,6 +33,7 @@ const PUSH_SUBJECT = "https://gvg-alerta-cura.wesink.workers.dev";
 const PUSH_KINDS = ["equipe", "gvg", "aviso"]; // tipos de aviso que cada membro liga/desliga
 const PUSH_MAX_DEVICES = 5;
 const GVG_REMIND_UTC = { day: 0, hour: 22, min: 30 }; // domingo 19:30 de Brasília (UTC-3), 30 min antes do GVG
+const STAGE_IDS = ["oitavas", "quartas", "semi", "final"]; // etapa decisiva do torneio
 const PAIR_KINDS = ["only", "prefer", "avoid"], PAIR_MAX = 60;
 const TAG_NAME_MAX = 20, TAG_MAX = 40;
 const CHAR_RE = /^[a-z0-9_]{1,40}$/;
@@ -247,8 +248,12 @@ function sanitizeBattle(b) {
     enemyP.push(third ? "" : cleanNick(rawP[i]));
     enemyN.push(third ? cleanNick((Array.isArray(b.enemyN) ? b.enemyN : [])[i]) : "");
   }
+  const phase = Number.isInteger(Number(b.phase)) && Number(b.phase) >= 1 && Number(b.phase) <= 8 ? Number(b.phase) : 0;
+  const stage = STAGE_IDS.includes(String(b.stage ?? "")) ? String(b.stage) : "";
   return {
     ...(third ? { kind: "third", alliance2 } : {}),
+    ...(phase ? { phase } : {}),
+    ...(stage ? { stage } : {}),
     date,
     map,
     alliance,
@@ -1073,7 +1078,7 @@ export class Room extends DurableObject {
         const enemy = ENEMY_SLOTS.map((s, k) => initial("en", k, chars[s])).filter(Boolean);
         const clean = sanitizeBattle({
           date: new Date(now - 3 * 3600_000).toISOString().slice(0, 10), map: data.maps[team], team, alliance: msg.alliance, result: msg.result,
-          our, enemy, trocas: log.map((x) => ({ ...x, at: Math.round((x.ts - cap.startedAt) / 1000) })), note: msg.note,
+          our, enemy, trocas: log.map((x) => ({ ...x, at: Math.round((x.ts - cap.startedAt) / 1000) })), note: msg.note, phase: msg.phase, stage: msg.stage,
         });
         if (!clean) return fail();
         const count = (await this.ctx.storage.list({ prefix: "b:", limit: MAX_BATTLES + 1 })).size;

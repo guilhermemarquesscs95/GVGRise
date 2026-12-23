@@ -657,3 +657,7 @@ html,body{overflow-x:hidden;}
 .sg-best{font-size:12px;margin-top:8px;color:var(--dim)}
 .sg-left{font-size:13px;margin-top:4px}
 @media(max-width:560px){.sg-row{grid-template-columns:1fr auto;}.sg-why{grid-column:1/-1}}
+
+.ph-ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.ph-ctl select{width:auto;min-width:120px}
+.ph-chips{display:flex;flex-wrap:wrap;gap:4px}

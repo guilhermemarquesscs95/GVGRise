@@ -2,13 +2,30 @@
 
 let battles = [];
 let battlesLoaded = false;
-const flt = {period: 'all', map: '', alliance: '', player: ''};   // player: 'w:nick' (nosso) ou 'e:nick' (adversário)
+const flt = {period: 'all', map: '', alliance: '', player: '', phase: ''};   // player: 'w:nick' (nosso) ou 'e:nick' (adversário)
 let charSide = 'rivais';       // 'rivais' | 'nossos' | 'todos'
 let charSort = 'uso';          // 'uso' | 'melhor' | 'pior'
 let showAllChars = false;
 let showAllHist = false;
 const MIN_RATE = 3;            // mínimo de batalhas para entrar no ranking por aproveitamento
 const LOW_N = 5;               // abaixo disso o percentual aparece apagado (amostra pequena)
+
+/* ---------- fase do torneio ---------- */
+const STAGES = [['oitavas', 'Oitavas'], ['quartas', 'Quartas'], ['semi', 'Semi'], ['final', 'Final']];
+const DECISIVE = ['quartas', 'semi', 'final'];
+const stageName = (s) => (STAGES.find(x => x[0] === s) || ['', ''])[1];
+function phaseText(b){ return [b.phase ? 'Fase ' + b.phase : '', stageName(b.stage)].filter(Boolean).join(' · '); }
+// no mesmo dia e mapa, as lutas seguem a mesma chave do torneio: a sugestão é a fase mais avançada já lançada ali
+function suggestPhase(date, map){
+  let best = null;
+  battles.forEach(b => { if(b.date === date && b.map === map && (b.phase || b.stage) && (!best || (b.phase || 0) > (best.phase || 0))) best = b; });
+  return best ? {phase: best.phase || 0, stage: best.stage || ''} : {phase: 1, stage: ''};
+}
+function phaseBoxHTML(phase, stage){
+  return `<select class="nick-input" id="fPhase" aria-label="Fase"><option value="">Sem fase</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}"${phase === n ? ' selected' : ''}>Fase ${n}</option>`).join('')}</select>
+    <button type="button" class="mini-btn" id="fPhaseNext">Próxima fase &#9654;</button>
+    <span class="ph-chips">${STAGES.map(([id, nm]) => `<button type="button" class="mini-btn${stage === id ? ' on' : ''}" data-stage="${id}" aria-pressed="${stage === id}">${nm}</button>`).join('')}</span>`;
+}
 
 /* ---------- ligações com o resto do app ---------- */
 
@@ -96,6 +113,9 @@ function filteredBattles(){
   if(flt.map) list = list.filter(b => b.map === flt.map);
   if(flt.alliance) list = list.filter(b => b.alliance === flt.alliance || b.alliance2 === flt.alliance);
   if(flt.player) list = list.filter(b => isWe(b) && playerChars(b, flt.player) !== null);
+  if(flt.phase){
+    list = list.filter(b => flt.phase === 'decisive' ? DECISIVE.includes(b.stage) : /^\d$/.test(flt.phase) ? b.phase === Number(flt.phase) : b.stage === flt.phase);
+  }
   return list;
 }
 
@@ -268,6 +288,20 @@ function radarCard(list){
     ${items ? `<div class="radar">${items}</div>` : '<div class="empty-box">Lance os personagens dos rivais (ou de confrontos entre outras alianças) para ver este quadro.</div>'}</div>`;
 }
 
+function phasesCard(list){
+  const rows = [];
+  const add = (label, f) => { const l = list.filter(f); if(l.length){ const w = l.filter(b => b.result === 'w').length; rows.push({label, n: l.length, w, l: l.length - w}); } };
+  for(let n = 1; n <= 8; n++) add('Fase ' + n, b => b.phase === n);
+  STAGES.forEach(([id, nm]) => add(nm, b => b.stage === id));
+  add('Decisivas (quartas, semi, final)', b => DECISIVE.includes(b.stage));
+  if(!rows.length) return '';
+  return `<div class="an-card"><h3>Por fase do torneio</h3>
+    <p class="sub">Só batalhas da We Sink com a fase lançada. Clique para filtrar.</p>
+    <table class="tbl"><thead><tr><th>Fase</th><th class="num">Jogos</th><th class="num">V-D</th><th class="num">%</th></tr></thead><tbody>${rows.map(r => {
+      const v = r.label.startsWith('Fase ') ? r.label.slice(5) : r.label.startsWith('Decisivas') ? 'decisive' : (STAGES.find(x => x[1] === r.label) || [''])[0];
+      return `<tr class="clickable${flt.phase === v ? ' sel' : ''}" data-act="fphase" data-v="${v}"><td>${esc(r.label)}</td><td class="num">${r.n}</td><td class="num">${r.w}-${r.l}</td><td class="num">${pctCell(r.w, r.n)}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+
 let showAllAlli = false;
 // perfil de cada aliança (exceto a nossa), somando TODAS as batalhas em que ela aparece
 function allianceProfilesCard(list){
@@ -359,7 +393,7 @@ function historyCard(list){
       <div class="hist-main">
         <div class="hist-line">
           ${head}
-          <span class="dim">· ${fmtDate(b.date)}${t ? ' · ' + t.name : ''}${isWe(b) ? '' : ' · venceu ' + esc(b.result === 'w' ? b.alliance : b.alliance2)}</span>
+          <span class="dim">· ${fmtDate(b.date)}${phaseText(b) ? ' · ' + phaseText(b) : ''}${t ? ' · ' + t.name : ''}${isWe(b) ? '' : ' · venceu ' + esc(b.result === 'w' ? b.alliance : b.alliance2)}</span>
         </div>
         <div>${our.length ? facesInline(our, 30) : '<span class="small-dim">' + (isWe(b) ? 'nossa comp. não informada' : 'comp. não informada') + '</span>'}<span class="vs">VS</span>${enemy.length ? facesInline(enemy, 30) : '<span class="small-dim">' + (isWe(b) ? 'rivais não informados' : 'comp. não informada') + '</span>'}</div>
         ${(b.our || []).some(s => s.p) ? `<div class="hist-note">${(b.our || []).filter(s => s.p).map(s => esc(s.p)).join(', ')}</div>` : ''}
@@ -387,13 +421,15 @@ function renderAnalysis(){
   const sel = (id, v, label) => `<option value="${esc(v)}"${String(flt[id]) === String(v) ? ' selected' : ''}>${esc(label)}</option>`;
   const ours = knownNicks(b => (b.our || []).map(s => s.p)), theirs = knownNicks(b => b.enemyP || []);
   if(flt.player && ![...ours.map(n => 'w:' + n), ...theirs.map(n => 'e:' + n)].includes(flt.player)) flt.player = '';
-  const hasFilter = flt.period !== 'all' || flt.map || flt.alliance || flt.player;
+  const hasFilter = flt.period !== 'all' || flt.map || flt.alliance || flt.player || flt.phase;
+  const hasPhases = all.some(b => b.phase || b.stage);
 
   let html = `<div class="an-top">
     <div class="filters">
       <select data-act="fperiod" class="${flt.period !== 'all' ? 'active' : ''}">${sel('period', 'all', 'Todo o período')}${sel('period', '30', 'Últimos 30 dias')}${sel('period', '90', 'Últimos 90 dias')}</select>
       <select data-act="fmapsel" class="${flt.map ? 'active' : ''}">${sel('map', '', 'Todos os mapas')}${maps.map(m => sel('map', m, mapName(m))).join('')}</select>
       <select data-act="fallsel" class="${flt.alliance ? 'active' : ''}">${sel('alliance', '', 'Todas as alianças')}${alliances.map(a => sel('alliance', a, a)).join('')}</select>
+      ${hasPhases ? `<select data-act="fphasesel" class="${flt.phase ? 'active' : ''}">${sel('phase', '', 'Todas as fases')}${sel('phase', 'decisive', 'Decisivas (quartas, semi, final)')}${[1, 2, 3, 4, 5, 6, 7, 8].map(n => sel('phase', String(n), 'Fase ' + n)).join('')}${STAGES.map(([id, nm]) => sel('phase', id, nm)).join('')}</select>` : ''}
       ${(ours.length || theirs.length) ? `<select data-act="fplayersel" class="${flt.player ? 'active' : ''}"><option value="">Todos os jogadores</option>${ours.length ? `<optgroup label="We Sink">${ours.map(n => `<option value="w:${esc(n)}"${flt.player === 'w:' + n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>` : ''}${theirs.length ? `<optgroup label="Adversários">${theirs.map(n => `<option value="e:${esc(n)}"${flt.player === 'e:' + n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>` : ''}</select>` : ''}
       ${hasFilter ? '<button class="mini-btn" data-act="clearf">Limpar filtros</button>' : ''}
     </div>
@@ -417,7 +453,7 @@ function renderAnalysis(){
     if(!we.length && charSide !== 'todos') charSide = 'todos';
     if(we.length) html += kpiHTML(tally(we));
     if(others) html += `<p class="small-dim" style="margin:${we.length ? '-6px' : '0'} 0 12px">${others} batalha${others > 1 ? 's' : ''} entre outras alianças ${others > 1 ? 'entram' : 'entra'} só nos quadros "Personagens · Todos", "Alianças · visão geral", "O que as outras alianças usam" e no histórico. Os números da We Sink acima não mudam.</p>`;
-    html += `<div class="an-grid">${we.length ? mapsCard(we) + alliancesCard(we) : ''}${charsCard(list)}${combosCard(list)}${we.length ? playersCard(we) + rivalsCard(we) : ''}${allianceProfilesCard(list)}${radarCard(list)}${historyCard(list)}</div>`;
+    html += `<div class="an-grid">${we.length ? mapsCard(we) + phasesCard(we) + alliancesCard(we) : ''}${charsCard(list)}${combosCard(list)}${we.length ? playersCard(we) + rivalsCard(we) : ''}${allianceProfilesCard(list)}${radarCard(list)}${historyCard(list)}</div>`;
   }
   tabAnalise.innerHTML = html;
 }
@@ -428,9 +464,10 @@ tabAnalise.addEventListener('click', (e) => {
   const v = el.dataset.v;
   switch(el.dataset.act){
     case 'fmap': flt.map = flt.map === v ? '' : v; break;
+    case 'fphase': flt.phase = flt.phase === v ? '' : v; break;
     case 'falliance': flt.alliance = flt.alliance === v ? '' : v; break;
     case 'fplayer': flt.player = flt.player === v ? '' : v; break;
-    case 'clearf': flt.period = 'all'; flt.map = ''; flt.alliance = ''; flt.player = ''; break;
+    case 'clearf': flt.period = 'all'; flt.map = ''; flt.alliance = ''; flt.player = ''; flt.phase = ''; break;
     case 'side': charSide = v; showAllChars = false; break;
     case 'allchars': showAllChars = !showAllChars; break;
     case 'allhist': showAllHist = !showAllHist; break;
@@ -454,6 +491,7 @@ tabAnalise.addEventListener('change', (e) => {
   switch(el.dataset.act){
     case 'fperiod': flt.period = el.value; break;
     case 'fmapsel': flt.map = el.value; break;
+    case 'fphasesel': flt.phase = el.value; break;
     case 'fallsel': flt.alliance = el.value; break;
     case 'fplayersel': flt.player = el.value; break;
     case 'sort': charSort = el.value; showAllChars = false; break;
@@ -497,11 +535,11 @@ const SLOT_TAGS = ['Tank', 'Sup', '1', '2', '3', '4'];
 
 function blankForm(){
   return {id: '', kind: lastKept.kind || 'we', alliance2: lastKept.alliance2 || '', date: lastKept.date || todayStr(), map: '', alliance: lastKept.alliance || '', team: '', result: '',
-    our: SLOT_TAGS.map(() => ({p: '', c: ''})), enemy: SLOT_TAGS.map(() => ''), enemyP: SLOT_TAGS.map(() => ''), note: ''};
+    our: SLOT_TAGS.map(() => ({p: '', c: ''})), enemy: SLOT_TAGS.map(() => ''), enemyP: SLOT_TAGS.map(() => ''), note: '', phase: 0, stage: '', phaseTouched: false};
 }
 function formFrom(b){
   const f = blankForm();
-  f.id = b.id; f.kind = b.kind === 'third' ? 'third' : 'we'; f.alliance2 = b.alliance2 || ''; f.date = b.date; f.map = b.map; f.alliance = b.alliance; f.team = b.team || ''; f.result = b.result; f.note = b.note || '';
+  f.id = b.id; f.kind = b.kind === 'third' ? 'third' : 'we'; f.alliance2 = b.alliance2 || ''; f.date = b.date; f.map = b.map; f.alliance = b.alliance; f.team = b.team || ''; f.result = b.result; f.note = b.note || ''; f.phase = b.phase || 0; f.stage = b.stage || ''; f.phaseTouched = true;
   const third = b.kind === 'third';
   (b.our || []).slice(0, 6).forEach((s, i) => { f.our[i] = {p: (third ? s.n : s.p) || '', c: s.c || ''}; });
   (b.enemy || []).slice(0, 6).forEach((c, i) => { f.enemy[i] = c; f.enemyP[i] = ((third ? b.enemyN : b.enemyP) || [])[i] || ''; });
@@ -541,6 +579,8 @@ function renderBattleForm(){
       <div><label class="f" for="fMap">Mapa</label><select class="nick-input" id="fMap"><option value="">Escolha…</option>${MAPS.map(m => `<option value="${m.id}"${m.id === form.map ? ' selected' : ''}>${m.name}</option>`).join('')}</select></div>
       ${third ? '<div></div>' : `<div><label class="f" for="fTeam">Equipe (opcional)</label><select class="nick-input" id="fTeam"><option value="">—</option>${TEAMS.map(t => `<option value="${t.id}"${t.id === form.team ? ' selected' : ''}>${t.name}</option>`).join('')}</select></div>`}
     </div>
+    <label class="f">Fase do torneio <span class="small-dim">(opcional)</span></label>
+    <div class="ph-ctl" id="phBox">${phaseBoxHTML(form.phase, form.stage)}</div>
     ${third ? `
     <div class="row2">
       <div><label class="f" for="fAlliance">Aliança A</label><input class="nick-input" id="fAlliance" type="text" list="dlAlliances" maxlength="30" value="${esc(form.alliance)}" placeholder="nome da aliança"></div>
@@ -602,7 +642,7 @@ function renderBattleForm(){
   const box = $('modalBox');
   box.addEventListener('input', (e) => {
     const t = e.target;
-    if(t.id === 'fDate') form.date = t.value;
+    if(t.id === 'fDate'){ form.date = t.value; autoPhase(); }
     else if(t.id === 'fAlliance'){ form.alliance = t.value; const r = $('rbA'); if(r) r.textContent = (form.alliance.trim() || 'Aliança A') + ' venceu'; }
     else if(t.id === 'fAlliance2'){ form.alliance2 = t.value; const r = $('rbB'); if(r) r.textContent = (form.alliance2.trim() || 'Aliança B') + ' venceu'; }
     else if(t.id === 'fNote') form.note = t.value;
@@ -610,11 +650,15 @@ function renderBattleForm(){
     else if(t.id && t.id.startsWith('fe-')) form.enemyP[Number(t.id.slice(3))] = t.value;
   });
   box.addEventListener('change', (e) => {
-    if(e.target.id === 'fMap') form.map = e.target.value;
+    if(e.target.id === 'fMap'){ form.map = e.target.value; autoPhase(); }
+    if(e.target.id === 'fPhase'){ form.phase = Number(e.target.value) || 0; form.phaseTouched = true; }
     if(e.target.id === 'fTeam') form.team = e.target.value;
   });
   box.addEventListener('click', (e) => {
     const t = e.target;
+    const sg = t.closest('[data-stage]');
+    if(sg){ form.stage = form.stage === sg.dataset.stage ? '' : sg.dataset.stage; form.phaseTouched = true; $('phBox').innerHTML = phaseBoxHTML(form.phase, form.stage); return; }
+    if(t.closest('#fPhaseNext')){ form.phase = Math.min(8, (form.phase || 0) + 1); form.stage = ''; form.phaseTouched = true; $('phBox').innerHTML = phaseBoxHTML(form.phase, form.stage); return; }
     const kb = t.closest('[data-kind]');
     if(kb){ form.kind = kb.dataset.kind; renderBattleForm(); return; }
     const rb = t.closest('.res-btn');
@@ -633,6 +677,13 @@ function renderBattleForm(){
   });
 }
 
+// escolheu mapa ou data: se ainda não mexeu na fase, já vem a fase em andamento naquele mapa e dia
+function autoPhase(){
+  if(!form || form.id || form.phaseTouched || !form.map || !form.date) return;
+  const sp = suggestPhase(form.date, form.map);
+  form.phase = sp.phase; form.stage = sp.stage;
+  const box = $('phBox'); if(box) box.innerHTML = phaseBoxHTML(form.phase, form.stage);
+}
 function formErr(t){ const el = $('formErr'); if(el){ el.textContent = t; el.classList.remove('hidden'); } }
 
 function formAccess(kind){
@@ -712,7 +763,8 @@ function saveForm(next){
   const battle = {
     id: f.id || undefined, date: f.date, map: f.map, alliance: f.alliance.trim(), team: third ? '' : f.team, result: f.result,
     our: third ? f.our.filter(s => s.c).map(s => ({p: '', c: s.c, n: s.p.trim()})) : f.our.filter(s => s.p.trim() || s.c).map(s => ({p: s.p.trim(), c: s.c})),
-    enemy: f.enemy.filter(Boolean), note: f.note.trim()
+    enemy: f.enemy.filter(Boolean), note: f.note.trim(),
+    ...(f.phase ? {phase: f.phase} : {}), ...(f.stage ? {stage: f.stage} : {})
   };
   if(!third){ const idx = f.enemy.map((c, i) => c ? i : -1).filter(i => i >= 0); battle.enemyP = idx.map(i => f.enemyP[i].trim()); }
   if(third){ battle.kind = 'third'; battle.alliance2 = f.alliance2.trim(); const idx = f.enemy.map((c, i) => c ? i : -1).filter(i => i >= 0); battle.enemyN = idx.map(i => f.enemyP[i].trim()); }
