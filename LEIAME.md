@@ -116,3 +116,9 @@ Nova permissão "Renomear pontos de cura" (`pontos`), incluída no preset Líder
 - É semi-automático: ao escolher o **mapa e a data**, o formulário já vem com a fase mais avançada lançada naquele mesmo dia e mapa (cada mapa tem a sua chave do torneio). O botão **Próxima fase ▶** avança e limpa a etapa; para marcar a final (ou semi etc.) é um toque. Se você mexer na fase, ela não é mais sobrescrita ao trocar o mapa. O sistema não adivinha qual é a final, porque isso depende do tamanho do torneio.
 - Na Análise: filtro **Todas as fases / Decisivas / Fase N / Oitavas / Quartas / Semi / Final**, quadro **Por fase do torneio** (V-D e % da We Sink) e a fase aparece no histórico.
 - Na sugestão de equipes, lutas decisivas pesam mais (quartas 1,25×, semi 1,5×, final 2×).
+
+## Jogadores adversários (nicks e análise)
+- Todo nick lançado uma vez (em lutas contra a We Sink ou em "Outras alianças") fica pré-cadastrado: aparece nas sugestões do formulário, sem duplicar maiúsculas (Rix/rix/RIX = um jogador).
+- Ao escolher um nick conhecido, o formulário completa a grafia, o personagem que ele mais usa e a aliança dele (se estiver vazia).
+- Aba Análise → card "Jogadores adversários": busca, jogos, V-D, %, resultado contra nós e personagem mais usado.
+- Clique no jogador para abrir o perfil: personagens e mapas que mais joga, alianças, últimas lutas e botão "Filtrar Análise por este jogador".

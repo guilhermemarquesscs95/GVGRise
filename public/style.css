@@ -661,3 +661,11 @@ html,body{overflow-x:hidden;}
 .ph-ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
 .ph-ctl select{width:auto;min-width:120px}
 .ph-chips{display:flex;flex-wrap:wrap;gap:4px}
+
+/* perfil de jogador adversário */
+.rv-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 6px}
+.rv-kpis div{background:var(--panel-2);border:1px solid var(--hairline);border-radius:10px;padding:8px;text-align:center}
+.rv-kpis b{display:block;font-size:18px}.rv-kpis span{font-size:11px;color:var(--dim)}
+.rv-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid var(--hairline);font-size:13px}
+.rv-name{flex:1;min-width:0}.rv-row .num{min-width:34px;text-align:right}
+@media(max-width:560px){.rv-kpis{grid-template-columns:repeat(2,1fr)}}

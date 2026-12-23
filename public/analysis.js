@@ -353,28 +353,97 @@ function playersCard(list){
       : '<div class="empty-box">Informe os jogadores nas batalhas para ver as estatísticas individuais.</div>'}</div>`;
 }
 
-function rivalsCard(list){
+/* ---------- jogadores de outras alianças (rivais) ---------- */
+// um registro por nick (sem diferenciar maiúsculas): todas as batalhas em que ele aparece, nas lutas contra nós e entre outras alianças
+function rivalIndex(){
   const per = new Map();
-  list.filter(isWe).forEach(b => {
-    const seen = new Set();
-    (b.enemyP || []).forEach((p, i) => {
-      if(!p) return;
-      const k = p.toLowerCase();
-      if(!per.has(k)) per.set(k, {nick: p, ally: new Set(), battles: [], chars: new Map()});
-      const e = per.get(k);
-      e.ally.add(b.alliance);
-      if(!seen.has(k)){ e.battles.push(b); seen.add(k); }
-      if(b.enemy[i]) e.chars.set(b.enemy[i], (e.chars.get(b.enemy[i]) || 0) + 1);
-    });
+  const add = (nick, ally, b, c, won, vsUs) => {
+    nick = String(nick || '').trim(); if(!nick) return;
+    const k = nick.toLowerCase();
+    if(!per.has(k)) per.set(k, {nick, alliances: new Map(), games: new Map(), spell: new Map()});
+    const e = per.get(k);
+    e.spell.set(nick, (e.spell.get(nick) || 0) + 1);
+    if(!e.alliances.has(ally) || e.alliances.get(ally) < b.date) e.alliances.set(ally, b.date);
+    const key = b.id || (b.date + b.map + b.ts);
+    if(!e.games.has(key)) e.games.set(key, {b, chars: [], ally, won, vsUs});
+    if(c) e.games.get(key).chars.push(c);
+  };
+  battles.forEach(b => {
+    if(isWe(b)) (b.enemyP || []).forEach((p, i) => add(p, b.alliance, b, (b.enemy || [])[i] || '', b.result === 'l', true));
+    else {
+      (b.our || []).forEach(sl => add(sl.n, b.alliance, b, sl.c || '', b.result === 'w', false));
+      (b.enemyN || []).forEach((p, i) => add(p, b.alliance2, b, (b.enemy || [])[i] || '', b.result === 'l', false));
+    }
   });
-  const rows = [...per.values()].map(e => ({nick: e.nick, ally: [...e.ally].join(', '), ...tally(e.battles), top: [...e.chars].sort((a, b) => b[1] - a[1]).slice(0, 3)})).sort((a, b) => b.n - a.n || a.nick.localeCompare(b.nick));
-  const trs = rows.slice(0, 25).map(r => `<tr class="clickable${flt.player === 'e:' + r.nick ? ' sel' : ''}" data-act="fplayer" data-v="e:${esc(r.nick)}">
-      <td><div class="name"><span>${esc(r.nick)}</span><small style="color:var(--dimmer)">${esc(r.ally)}</small></div></td>
+  per.forEach(e => { e.nick = [...e.spell].sort((a, b) => b[1] - a[1])[0][0]; });   // grafia mais usada (Rix, rix e RIX são a mesma pessoa)
+  return per;
+}
+function rivalStats(e){
+  const games = [...e.games.values()].sort((x, y) => x.b.date === y.b.date ? (y.b.ts || 0) - (x.b.ts || 0) : x.b.date < y.b.date ? 1 : -1);
+  const chars = new Map(), maps = new Map();
+  let w = 0, vw = 0, vl = 0;
+  games.forEach(g => {
+    if(g.won) w++;
+    if(g.vsUs){ if(g.won) vl++; else vw++; }   // vw/vl = o NOSSO resultado contra ele
+    const m = maps.get(g.b.map) || {n: 0, w: 0}; m.n++; if(g.won) m.w++; maps.set(g.b.map, m);
+    new Set(g.chars).forEach(c => { const x = chars.get(c) || {n: 0, w: 0}; x.n++; if(g.won) x.w++; chars.set(c, x); });
+  });
+  const allies = [...e.alliances].sort((a, b) => a[1] < b[1] ? 1 : -1).map(x => x[0]);
+  return {nick: e.nick, games, n: games.length, w, l: games.length - w, chars: [...chars].sort((a, b) => b[1].n - a[1].n || b[1].w - a[1].w),
+    maps: [...maps].sort((a, b) => b[1].n - a[1].n), allies, ourW: vw, ourL: vl, last: games.length ? games[0].b.date : ''};
+}
+// nicks conhecidos de quem joga contra nós ou nas outras alianças (para completar o campo ao lançar)
+function rivalNicks(){ return [...rivalIndex().values()].map(e => e.nick).sort((a, b) => a.localeCompare(b, 'pt-BR', {sensitivity: 'base'})); }
+let rvQuery = '';
+function rivalRowsHTML(list){
+  const q = normText(rvQuery.trim());
+  const rows = [...rivalIndex().values()].map(rivalStats).filter(r => !q || normText(r.nick).includes(q) || r.allies.some(a => normText(a).includes(q)))
+    .sort((a, b) => b.n - a.n || a.nick.localeCompare(b.nick));
+  const shown = rows.slice(0, q ? 60 : 25);
+  if(!shown.length) return `<tr><td colspan="6"><div class="empty-box">${q ? 'Nenhum jogador com esse nome.' : 'Ainda não há jogadores lançados.'}</div></td></tr>`;
+  return shown.map(r => `<tr class="clickable" data-act="rival" data-v="${esc(r.nick)}">
+      <td><div class="name"><span>${esc(r.nick)}</span><small style="color:var(--dimmer)">${esc(r.allies.slice(0, 2).join(', '))}</small></div></td>
       <td class="num">${r.n}</td><td class="num">${r.w}-${r.l}</td><td class="num">${pctCell(r.w, r.n)}</td>
-      <td>${facesInline(r.top.map(t => t[0]), 26)}</td></tr>`).join('');
-  return `<div class="an-card"><h3>Jogadores adversários</h3><p class="sub">Nicks lançados nas composições dos rivais. "%" = quanto NÓS vencemos nas batalhas em que ele jogou. Clique para filtrar.</p>
-    ${rows.length ? `<table class="tbl"><thead><tr><th>Nick</th><th class="num">Jogos</th><th class="num">V-D</th><th class="num">%</th><th>Mais usa</th></tr></thead><tbody>${trs}</tbody></table>`
-      : '<div class="empty-box">Ao lançar uma batalha, informe o nick de cada rival (opcional) para acompanhar os adversários.</div>'}</div>`;
+      <td class="num">${r.ourW + r.ourL ? `${r.ourW}-${r.ourL}` : '<span class="small-dim">—</span>'}</td>
+      <td>${r.chars.length ? facesInline(r.chars.slice(0, 3).map(t => t[0]), 26) : '<span class="small-dim">—</span>'}</td></tr>`).join('') + (rows.length > shown.length ? `<tr><td colspan="6" class="small-dim">+ ${rows.length - shown.length} jogadores. Use a busca para achar um nick.</td></tr>` : '');
+}
+function rivalsCard(list){
+  if(!rivalIndex().size) return `<div class="an-card"><h3>Jogadores adversários</h3><div class="empty-box">Ao lançar uma batalha, informe o nick dos rivais (opcional, nas lutas contra nós e nas de outras alianças). Cada jogador ganha um perfil com os personagens e mapas que mais joga.</div></div>`;
+  return `<div class="an-card"><h3>Jogadores adversários</h3>
+    <p class="sub">Todos os nicks lançados (contra nós e entre outras alianças). V-D e % são do próprio jogador; "Contra nós" é o nosso resultado quando ele nos enfrentou. Clique para abrir o perfil.</p>
+    <input class="nick-input" id="rvSearch" type="search" placeholder="Buscar jogador ou aliança" value="${esc(rvQuery)}" autocomplete="off" style="margin-bottom:10px">
+    <table class="tbl"><thead><tr><th>Nick</th><th class="num">Jogos</th><th class="num">V-D</th><th class="num">%</th><th class="num">Contra nós</th><th>Mais usa</th></tr></thead><tbody id="rvBody">${rivalRowsHTML(list)}</tbody></table></div>`;
+}
+function openRivalProfile(nick){
+  const e = rivalIndex().get(String(nick).toLowerCase()); if(!e) return;
+  const r = rivalStats(e), low = r.n < LOW_N;
+  const rate = (x) => `${pctCell(x.w, x.n)}`;
+  const chars = r.chars.slice(0, 8).map(([c, x]) => `<div class="rv-row">${faceHTML(c, 34)}<span class="rv-name">${esc(charName(c))}</span><span class="num">${x.n}x</span><span class="num">${x.w}-${x.n - x.w}</span>${rate(x)}</div>`).join('');
+  const maps = r.maps.slice(0, 6).map(([m, x]) => `<div class="rv-row"><span class="rv-name">${esc(mapName(m))}</span><span class="num">${x.n}x</span><span class="num">${x.w}-${x.n - x.w}</span>${rate(x)}</div>`).join('');
+  const recent = r.games.slice(0, 8).map(g => `<div class="rv-row"><span class="rv-name">${fmtDate(g.b.date)} · ${esc(mapName(g.b.map))}${phaseText(g.b) ? ' · ' + esc(phaseText(g.b)) : ''}</span><span class="rv-name dim">${esc(g.ally)}${g.vsUs ? ' × We Sink' : ''}</span>${g.chars.length ? facesInline([...new Set(g.chars)], 24) : ''}<span class="chip-sm ${g.won ? 'w' : 'l'}">${g.won ? 'VENCEU' : 'PERDEU'}</span></div>`).join('');
+  openModal(`<h3>${esc(r.nick)}</h3>
+    <p class="sub">${r.allies.length ? 'Aliança' + (r.allies.length > 1 ? 's' : '') + ': ' + esc(r.allies.join(', ')) : ''}${r.last ? ' · última luta em ' + fmtDate(r.last) : ''}</p>
+    <div class="rv-kpis"><div><b>${r.n}</b><span>jogos</span></div><div><b>${r.w}-${r.l}</b><span>V-D dele</span></div><div><b>${Math.round(100 * r.w / r.n)}%</b><span>vitórias${low ? ' (poucos jogos)' : ''}</span></div>
+      <div><b>${r.ourW + r.ourL ? r.ourW + '-' + r.ourL : '—'}</b><span>nosso resultado contra ele</span></div></div>
+    <div class="sec-head"><span>Personagens que mais joga</span></div>${chars || '<div class="small-dim">Sem personagem lançado.</div>'}
+    <div class="sec-head"><span>Mapas que mais joga</span></div>${maps}
+    <div class="sec-head"><span>Últimas lutas</span></div>${recent}
+    <div class="modal-actions"><button class="ghost-btn" id="rvFilter" type="button">Filtrar a Análise por ele</button><button class="ghost-btn" id="rvClose" type="button">Fechar</button></div>`);
+  $('rvClose').addEventListener('click', closeModal);
+  $('rvFilter').addEventListener('click', () => { flt.player = 'e:' + r.nick; closeModal(); renderAnalysis(); });
+}
+// escolheu/digitou um nick já conhecido: completa o personagem mais usado e a aliança, se ainda estiverem vazios
+function autofillRival(side, i, value){
+  if(!form) return;
+  const e = rivalIndex().get(String(value).trim().toLowerCase()); if(!e) return;
+  const r = rivalStats(e);
+  const third = form.kind === 'third';
+  if(side === 'en') form.enemyP[i] = r.nick; else if(third) form.our[i].p = r.nick; else return;
+  const inp = $(side === 'en' ? `fe-${i}` : `fp-${i}`); if(inp) inp.value = r.nick;
+  const cur = side === 'en' ? form.enemy[i] : form.our[i].c;
+  if(!cur && r.chars.length){ if(side === 'en') form.enemy[i] = r.chars[0][0]; else form.our[i].c = r.chars[0][0]; updFaceBtn(side === 'en' ? 'en' : 'our', i); }
+  const key = third ? (side === 'en' ? 'alliance2' : 'alliance') : 'alliance';
+  if(!form[key].trim() && r.allies[0] && (side === 'en' || third)){ form[key] = r.allies[0]; const el = $(third ? (side === 'en' ? 'fAlliance2' : 'fAlliance') : 'fAlliance'); if(el) el.value = r.allies[0]; }
 }
 
 function historyCard(list){
@@ -453,7 +522,7 @@ function renderAnalysis(){
     if(!we.length && charSide !== 'todos') charSide = 'todos';
     if(we.length) html += kpiHTML(tally(we));
     if(others) html += `<p class="small-dim" style="margin:${we.length ? '-6px' : '0'} 0 12px">${others} batalha${others > 1 ? 's' : ''} entre outras alianças ${others > 1 ? 'entram' : 'entra'} só nos quadros "Personagens · Todos", "Alianças · visão geral", "O que as outras alianças usam" e no histórico. Os números da We Sink acima não mudam.</p>`;
-    html += `<div class="an-grid">${we.length ? mapsCard(we) + phasesCard(we) + alliancesCard(we) : ''}${charsCard(list)}${combosCard(list)}${we.length ? playersCard(we) + rivalsCard(we) : ''}${allianceProfilesCard(list)}${radarCard(list)}${historyCard(list)}</div>`;
+    html += `<div class="an-grid">${we.length ? mapsCard(we) + phasesCard(we) + alliancesCard(we) : ''}${charsCard(list)}${combosCard(list)}${we.length ? playersCard(we) : ''}${rivalsCard(list)}${allianceProfilesCard(list)}${radarCard(list)}${historyCard(list)}</div>`;
   }
   tabAnalise.innerHTML = html;
 }
@@ -463,6 +532,7 @@ tabAnalise.addEventListener('click', (e) => {
   if(!el || el.tagName === 'SELECT') return;
   const v = el.dataset.v;
   switch(el.dataset.act){
+    case 'rival': openRivalProfile(v); return;
     case 'fmap': flt.map = flt.map === v ? '' : v; break;
     case 'fphase': flt.phase = flt.phase === v ? '' : v; break;
     case 'falliance': flt.alliance = flt.alliance === v ? '' : v; break;
@@ -484,6 +554,10 @@ tabAnalise.addEventListener('click', (e) => {
     default: return;
   }
   renderAnalysis();
+});
+tabAnalise.addEventListener('input', (e) => {
+  if(e.target.id !== 'rvSearch') return;
+  rvQuery = e.target.value; const b = $('rvBody'); if(b) b.innerHTML = rivalRowsHTML();
 });
 tabAnalise.addEventListener('change', (e) => {
   const el = e.target.closest('select[data-act]');
@@ -593,7 +667,7 @@ function renderBattleForm(){
       <button type="button" class="res-btn l" id="rbB" data-r="l" data-on="${form.result === 'l'}">${esc(nameB())} venceu</button>
     </div>
     <div class="sec-head"><span>Composição da aliança A</span><span class="filters"><button type="button" class="mini-btn" id="fSeqOur">&#9654; Preencher seguidos</button></span></div>
-    <datalist id="dlOthers">${knownNicks(b => [...(b.our || []).map(s => s.n), ...(b.enemyN || [])]).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <datalist id="dlOthers">${rivalNicks().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div class="slot-rows">${SLOT_TAGS.map((t, i) => `
       <div class="slot-row"><span class="tag">${t}</span>
         <input class="nick-input" id="fp-${i}" type="text" list="dlOthers" maxlength="20" placeholder="jogador (opcional)" value="${esc(form.our[i].p)}">
@@ -623,7 +697,7 @@ function renderBattleForm(){
 
     <div class="sec-head"><span>Composição do rival <span class="small-dim">(nick opcional)</span></span>
       <span class="filters"><button type="button" class="mini-btn" id="fImport">Importar do marcador</button><button type="button" class="mini-btn" id="fSeqEn">&#9654; Preencher seguidos</button></span></div>
-    <datalist id="dlRivals">${knownNicks(b => b.enemyP || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <datalist id="dlRivals">${rivalNicks().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div class="slot-rows">${SLOT_TAGS.map((t, i) => `
       <div class="slot-row"><span class="tag">${t}</span>
         <input class="nick-input" id="fe-${i}" type="text" list="dlRivals" maxlength="20" placeholder="nick do rival" value="${esc(form.enemyP[i])}">
@@ -651,6 +725,8 @@ function renderBattleForm(){
   });
   box.addEventListener('change', (e) => {
     if(e.target.id === 'fMap'){ form.map = e.target.value; autoPhase(); }
+    if(e.target.id && e.target.id.startsWith('fe-')) autofillRival('en', Number(e.target.id.slice(3)), e.target.value);
+    if(e.target.id && e.target.id.startsWith('fp-') && form.kind === 'third') autofillRival('our', Number(e.target.id.slice(3)), e.target.value);
     if(e.target.id === 'fPhase'){ form.phase = Number(e.target.value) || 0; form.phaseTouched = true; }
     if(e.target.id === 'fTeam') form.team = e.target.value;
   });
