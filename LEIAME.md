@@ -122,3 +122,4 @@ Nova permissão "Renomear pontos de cura" (`pontos`), incluída no preset Líder
 - Ao escolher um nick conhecido, o formulário completa a grafia, o personagem que ele mais usa e a aliança dele (se estiver vazia).
 - Aba Análise → card "Jogadores adversários": busca, jogos, V-D, %, resultado contra nós e personagem mais usado.
 - Clique no jogador para abrir o perfil: personagens e mapas que mais joga, alianças, últimas lutas e botão "Filtrar Análise por este jogador".
+- Ao digitar/escolher uma aliança já lançada antes (contra nós ou em "Outras alianças"), o formulário traz os nicks e os personagens da luta mais recente dela, e você só ajusta o que mudou. Só preenche se aquele lado ainda estiver vazio e não mexe ao editar uma batalha salva.

@@ -446,6 +446,35 @@ function autofillRival(side, i, value){
   if(!form[key].trim() && r.allies[0] && (side === 'en' || third)){ form[key] = r.allies[0]; const el = $(third ? (side === 'en' ? 'fAlliance2' : 'fAlliance') : 'fAlliance'); if(el) el.value = r.allies[0]; }
 }
 
+// escolheu uma aliança já lançada antes: traz nicks e personagens da luta mais recente dela (só se o lado ainda estiver vazio)
+function lastComp(ally){
+  const k = String(ally).trim().toLowerCase(); if(!k) return null;
+  const sorted = [...battles].sort((a, b) => a.date === b.date ? (b.ts || 0) - (a.ts || 0) : a.date < b.date ? 1 : -1);
+  for(const b of sorted){
+    let comp = null;
+    if(isWe(b)){ if(String(b.alliance).toLowerCase() === k) comp = (b.enemy || []).map((c, i) => ({c, p: (b.enemyP || [])[i] || ''})); }
+    else if(String(b.alliance).toLowerCase() === k) comp = (b.our || []).map(s => ({c: s.c || '', p: s.n || ''}));
+    else if(String(b.alliance2).toLowerCase() === k) comp = (b.enemy || []).map((c, i) => ({c, p: (b.enemyN || [])[i] || ''}));
+    comp = comp && comp.filter(x => x.c || x.p);
+    if(comp && comp.length) return {comp, date: b.date};
+  }
+  return null;
+}
+function autofillAlliance(side){
+  if(!form || form.id) return;                                   // não mexe ao editar uma batalha já salva
+  const third = form.kind === 'third';
+  const ally = side === 'B' ? form.alliance2 : form.alliance;
+  const toEnemy = !third || side === 'B';                        // contra nós: a aliança adversária ocupa o lado "enemy"
+  const empty = toEnemy ? form.enemy.every((c, i) => !c && !form.enemyP[i].trim()) : form.our.every(s => !s.c && !s.p.trim());
+  if(!empty) return;
+  const r = lastComp(ally); if(!r) return;
+  r.comp.slice(0, 6).forEach((x, i) => {
+    if(toEnemy){ form.enemy[i] = x.c; form.enemyP[i] = x.p; const inp = $(`fe-${i}`); if(inp) inp.value = x.p; updFaceBtn('en', i); }
+    else { form.our[i] = {p: x.p, c: x.c}; const inp = $(`fp-${i}`); if(inp) inp.value = x.p; updFaceBtn('our', i); }
+  });
+  showBanner(`Time de ${ally.trim()} preenchido com a última luta (${fmtDate(r.date)}). Ajuste o que mudou.`);
+}
+
 function historyCard(list){
   const sorted = [...list].sort((a, b) => a.date === b.date ? b.ts - a.ts : a.date < b.date ? 1 : -1);
   const shown = showAllHist ? sorted : sorted.slice(0, 20);
@@ -727,6 +756,7 @@ function renderBattleForm(){
     if(e.target.id === 'fMap'){ form.map = e.target.value; autoPhase(); }
     if(e.target.id && e.target.id.startsWith('fe-')) autofillRival('en', Number(e.target.id.slice(3)), e.target.value);
     if(e.target.id && e.target.id.startsWith('fp-') && form.kind === 'third') autofillRival('our', Number(e.target.id.slice(3)), e.target.value);
+    if(e.target.id === 'fAlliance' || e.target.id === 'fAlliance2') autofillAlliance(e.target.id === 'fAlliance2' ? 'B' : 'A');
     if(e.target.id === 'fPhase'){ form.phase = Number(e.target.value) || 0; form.phaseTouched = true; }
     if(e.target.id === 'fTeam') form.team = e.target.value;
   });
