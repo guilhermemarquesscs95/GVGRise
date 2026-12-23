@@ -551,7 +551,7 @@ function renderAnalysis(){
     if(!we.length && charSide !== 'todos') charSide = 'todos';
     if(we.length) html += kpiHTML(tally(we));
     if(others) html += `<p class="small-dim" style="margin:${we.length ? '-6px' : '0'} 0 12px">${others} batalha${others > 1 ? 's' : ''} entre outras alianças ${others > 1 ? 'entram' : 'entra'} só nos quadros "Personagens · Todos", "Alianças · visão geral", "O que as outras alianças usam" e no histórico. Os números da We Sink acima não mudam.</p>`;
-    html += `<div class="an-grid">${we.length ? mapsCard(we) + phasesCard(we) + alliancesCard(we) : ''}${charsCard(list)}${combosCard(list)}${we.length ? playersCard(we) : ''}${rivalsCard(list)}${allianceProfilesCard(list)}${radarCard(list)}${historyCard(list)}</div>`;
+    html += `<div class="an-grid">${scoutCard()}${we.length ? mapsCard(we) + phasesCard(we) + alliancesCard(we) : ''}${charsCard(list)}${combosCard(list)}${we.length ? playersCard(we) : ''}${rivalsCard(list)}${allianceProfilesCard(list)}${radarCard(list)}${historyCard(list)}</div>`;
   }
   tabAnalise.innerHTML = html;
 }

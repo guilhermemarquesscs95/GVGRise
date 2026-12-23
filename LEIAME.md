@@ -123,3 +123,10 @@ Nova permissão "Renomear pontos de cura" (`pontos`), incluída no preset Líder
 - Aba Análise → card "Jogadores adversários": busca, jogos, V-D, %, resultado contra nós e personagem mais usado.
 - Clique no jogador para abrir o perfil: personagens e mapas que mais joga, alianças, últimas lutas e botão "Filtrar Análise por este jogador".
 - Ao digitar/escolher uma aliança já lançada antes (contra nós ou em "Outras alianças"), o formulário traz os nicks e os personagens da luta mais recente dela, e você só ajusta o que mudou. Só preenche se aquele lado ainda estiver vazio e não mexe ao editar uma batalha salva.
+
+## Estudo da aliança (aba Análise)
+- Escolha uma aliança (e, se quiser, o mapa) nos filtros da Análise: aparece o card "🎯 Estudo".
+- **O que ela mais joga:** composições mais usadas (com o placar dela) e os personagens mais frequentes. Se o mapa tiver menos de 2 lutas dela, usa o histórico geral.
+- **Composições nossas com mais chance:** as nossas composições já usadas, ordenadas pela chance estimada contra ela, com quem jogou na última vez.
+- **Personagens que mais ganham contra ela:** só aparecem os que têm vantagem comprovada (mínimo 2 lutas), com os jogadores nossos que mais vencem com eles.
+- Como calcula (`scout-engine.js`): placar de cada personagem contra os que a aliança usa (nossas lutas e de outras alianças), histórico das composições contra ela e desempenho dos jogadores nos personagens; amostras pequenas puxam para 50% e lutas recentes pesam mais. A confiança (baixa/média/alta) vem da quantidade de lutas dela lançadas.
